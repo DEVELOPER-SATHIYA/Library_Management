@@ -12,7 +12,6 @@ export const listCopies = (books: Book[], issues: BookIssue[]): CatalogueCopy[] 
       const loan = c.withdrawnReason ? undefined : loans.get(c.accNo);
       return {
         ...c,
-        shelf: c.shelf ?? b.shelfNumber,
         bookId: b.id,
         title: b.title,
         author: b.author,

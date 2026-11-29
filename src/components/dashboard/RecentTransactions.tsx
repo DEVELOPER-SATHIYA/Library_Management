@@ -11,12 +11,11 @@ import { ActivityItem, ActivityList, Tab, Tabs, ViewAll } from "./dashboard.styl
 interface RecentTransactionsProps {
   issues: BookIssue[];
   books: Book[];
-  today: string;
   limit?: number;
 }
 
 /** Tabbed list of the latest issues and returns. */
-export const RecentTransactions = ({ issues, books, today, limit = 6 }: RecentTransactionsProps) => {
+export const RecentTransactions = ({ issues, books, limit = 6 }: RecentTransactionsProps) => {
   const [tab, setTab] = useState<"issues" | "returns">("issues");
   const bookOf = (id: string) => books.find((b) => b.id === id);
 
@@ -58,7 +57,7 @@ export const RecentTransactions = ({ issues, books, today, limit = 6 }: RecentTr
                     {tab === "issues" ? `issued ${formatDate(i.issueDate)}` : `returned ${formatDate(i.returnDate)}`}
                   </small>
                 </div>
-                <LoanStatusBadge issue={i} today={today} />
+                <LoanStatusBadge issue={i} />
               </ActivityItem>
             );
           })}

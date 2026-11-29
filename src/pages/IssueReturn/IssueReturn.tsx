@@ -3,7 +3,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext";
 import { useToast } from "../../context/ToastContext";
 import type { BookIssue } from "../../types/issue.types";
-import { loanState, searchIssues } from "../../services/issue.service";
+import { searchIssues } from "../../services/issue.service";
 import { useReturnBook } from "../../hooks/useReturnBook";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { IssueBookForm } from "../../components/issues/IssueBookForm";
@@ -58,8 +58,8 @@ export const IssueReturn = () => {
   const bookOf = (id: string) => books.find((b) => b.id === id);
 
   const outstanding = useMemo(
-    () => searchIssues(issues, books, { keyword, filter: "all", sort: "dueDate", dir: "asc" }, today),
-    [issues, books, keyword, today],
+    () => searchIssues(issues, books, { keyword, filter: "all", sort: "issueDate", dir: "asc" }),
+    [issues, books, keyword],
   );
 
   // When the search narrows to one student, offer "return all their books".
@@ -81,6 +81,18 @@ export const IssueReturn = () => {
   return (
     <>
       <PageHeader
+        leftactions={
+          <TabBar role="tablist">
+            <TabButton type="button" role="tab" aria-selected={tab === "issue"} $active={tab === "issue"} onClick={() => switchTab("issue")}>
+              <Icon name="plus" size={16} />
+              Issue Books
+            </TabButton>
+            <TabButton type="button" role="tab" aria-selected={tab === "return"} $active={tab === "return"} onClick={() => switchTab("return")}>
+              <Icon name="return" size={16} />
+              Return Books
+            </TabButton>
+          </TabBar>
+        }
         title="Issue / Return Books"
         description="Issue one or more books to a student, and return several books in one step."
         actions={
@@ -91,16 +103,7 @@ export const IssueReturn = () => {
         }
       />
 
-      <TabBar role="tablist">
-        <TabButton type="button" role="tab" aria-selected={tab === "issue"} $active={tab === "issue"} onClick={() => switchTab("issue")}>
-          <Icon name="plus" size={16} />
-          Issue Books
-        </TabButton>
-        <TabButton type="button" role="tab" aria-selected={tab === "return"} $active={tab === "return"} onClick={() => switchTab("return")}>
-          <Icon name="return" size={16} />
-          Return Books
-        </TabButton>
-      </TabBar>
+
 
       {tab === "issue" ? (
         <>
@@ -109,8 +112,8 @@ export const IssueReturn = () => {
               <Icon name="check" size={22} />
               <div>
                 <strong>
-                  Issued {lastIssued.length} book{lastIssued.length === 1 ? "" : "s"} to {lastIssued[0].studentName} · due{" "}
-                  {formatDate(lastIssued[0].dueDate)}
+                  Issued {lastIssued.length} book{lastIssued.length === 1 ? "" : "s"} to {lastIssued[0].studentName} on{" "}
+                  {formatDate(lastIssued[0].issueDate)}
                 </strong>
                 <DoneList>
                   {lastIssued.map((i) => (
@@ -138,7 +141,6 @@ export const IssueReturn = () => {
                   key={initialBookId ?? "new"}
                   books={books}
                   issues={issues}
-                  today={today}
                   initialBookId={initialBookId}
                   onConfirm={issueBooks}
                   onDone={(created) => {
@@ -153,7 +155,7 @@ export const IssueReturn = () => {
               </CardBody>
             </Card>
 
-            <Card>
+            {/* <Card> 
               <CardHeader>
                 <h2>Today's desk</h2>
               </CardHeader>
@@ -174,12 +176,13 @@ export const IssueReturn = () => {
                           {i.studentName} · {i.id}
                         </small>
                       </div>
-                      <LoanStatusBadge issue={i} today={today} />
+                      <LoanStatusBadge issue={i} />
                     </li>
                   ))}
                 </SideList>
               )}
             </Card>
+            */}
           </Layout>
         </>
       ) : (
@@ -191,7 +194,7 @@ export const IssueReturn = () => {
             </div>
           </CardHeader>
           <SearchRow>
-            <SearchBar value={keyword} onChange={setKeyword} placeholder="Search by student name, student ID, book title or issue ID" />
+            <SearchBar value={keyword} onChange={setKeyword} placeholder="Search by Book ID, student name, student ID, book title or issue ID" />
           </SearchRow>
 
           {matchedStudent && (
@@ -203,10 +206,6 @@ export const IssueReturn = () => {
                 <small>
                   {matchedStudent.cls ? `${matchedStudent.cls} · ` : ""}
                   {matchedStudent.loans.length} book{matchedStudent.loans.length === 1 ? "" : "s"} on loan
-                  {(() => {
-                    const n = matchedStudent.loans.filter((l) => loanState(l, today) === "overdue").length;
-                    return n ? ` · ${n} overdue` : "";
-                  })()}
                 </small>
               </div>
               <div>
@@ -250,7 +249,6 @@ export const IssueReturn = () => {
           <IssuedBooksTable
             issues={outstanding}
             books={books}
-            today={today}
             pageSize={8}
             resetKey={keyword}
             selectedIds={selected}
@@ -271,7 +269,6 @@ export const IssueReturn = () => {
       <IssueDetailsDialog
         issue={viewing}
         book={viewing ? bookOf(viewing.bookId) : undefined}
-        today={today}
         onClose={() => setViewingId(null)}
         onReturn={(i) => {
           setViewingId(null);

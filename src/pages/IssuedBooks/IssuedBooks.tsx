@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext";
 import type { BookIssue, IssueSortKey, IssuedFilter } from "../../types/issue.types";
-import { loanState, searchIssues } from "../../services/issue.service";
+import { searchIssues } from "../../services/issue.service";
 import { useReturnBook } from "../../hooks/useReturnBook";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { IssuedBooksTable } from "../../components/issues/IssuedBooksTable";
@@ -17,15 +17,10 @@ import { FilterChip, FilterChips, ToolbarRow } from "./IssuedBooksStyles";
 
 const FILTERS: { value: IssuedFilter; label: string; tone: "neutral" | "info" | "warning" | "danger" }[] = [
   { value: "all", label: "All outstanding", tone: "neutral" },
-  { value: "issued", label: "Issued (not overdue)", tone: "info" },
-  { value: "dueSoon", label: "Due soon", tone: "warning" },
-  { value: "overdue", label: "Overdue", tone: "danger" },
   { value: "returned", label: "Returned history", tone: "neutral" },
 ];
 
 const SORTS: { value: string; label: string }[] = [
-  { value: "dueDate:asc", label: "Due date — earliest first" },
-  { value: "dueDate:desc", label: "Due date — latest first" },
   { value: "issueDate:desc", label: "Issue date — newest first" },
   { value: "issueDate:asc", label: "Issue date — oldest first" },
 ];
@@ -46,31 +41,21 @@ export const IssuedBooks = () => {
   );
   const returnFlow = useReturnBook(dropSelected);
 
-  const filter = (params.get("filter") as IssuedFilter) || "all";
+  const filter: IssuedFilter = params.get("filter") === "returned" ? "returned" : "all";
   const setFilter = (f: IssuedFilter) => setParams(f === "all" ? {} : { filter: f }, { replace: true });
 
   const [keyword, setKeyword] = useState("");
-  const [sort, setSort] = useState<{ key: IssueSortKey; dir: "asc" | "desc" }>({ key: "dueDate", dir: "asc" });
+  const [sort, setSort] = useState<{ key: IssueSortKey; dir: "asc" | "desc" }>({ key: "issueDate", dir: "desc" });
   const [viewingId, setViewingId] = useState<string | null>(null);
 
   const counts = useMemo(() => {
-    const c: Record<IssuedFilter, number> = { all: 0, issued: 0, dueSoon: 0, overdue: 0, returned: 0 };
-    issues.forEach((i) => {
-      const s = loanState(i, today);
-      if (s === "returned") return void c.returned++;
-      c.all++;
-      if (s === "overdue") c.overdue++;
-      else {
-        c.issued++;
-        if (s === "dueSoon") c.dueSoon++;
-      }
-    });
-    return c;
-  }, [issues, today]);
+    const returned = issues.filter((i) => i.status === "returned").length;
+    return { all: issues.length - returned, returned } as Record<IssuedFilter, number>;
+  }, [issues]);
 
   const rows = useMemo(
-    () => searchIssues(issues, books, { keyword, filter, sort: sort.key, dir: sort.dir }, today),
-    [issues, books, keyword, filter, sort, today],
+    () => searchIssues(issues, books, { keyword, filter, sort: sort.key, dir: sort.dir }),
+    [issues, books, keyword, filter, sort],
   );
 
   const selectedLoans = issues.filter((i) => selected.has(i.id) && i.status === "issued");
@@ -85,7 +70,7 @@ export const IssuedBooks = () => {
     <>
       <PageHeader
         title="Issued Books"
-        description={`${counts.all} copies currently on loan · ${counts.overdue} overdue`}
+        description={`${counts.all} copies currently on loan`}
         actions={
           <Button type="button" onClick={() => navigate("/issue-return")}>
             <Icon name="plus" />
@@ -113,7 +98,7 @@ export const IssuedBooks = () => {
         </FilterChips>
 
         <ToolbarRow>
-          <SearchBar value={keyword} onChange={setKeyword} placeholder="Search student name, student ID, book title or issue ID" />
+          <SearchBar value={keyword} onChange={setKeyword} placeholder="Search Book ID, student name, student ID, book title or issue ID" />
           <Select
             aria-label="Sort"
             value={`${sort.key}:${sort.dir}`}
@@ -156,7 +141,6 @@ export const IssuedBooks = () => {
           selectedIds={selected}
           onSelectionChange={setSelected}
           books={books}
-          today={today}
           sort={sort}
           onSort={(key) =>
             setSort((s) => ({ key: key as IssueSortKey, dir: s.key === key && s.dir === "asc" ? "desc" : "asc" }))
@@ -167,13 +151,11 @@ export const IssuedBooks = () => {
           empty={
             <EmptyState
               icon={keyword ? "search" : "issued"}
-              title={keyword ? "No transactions match your search" : filter === "overdue" ? "No overdue books" : "Nothing here"}
+              title={keyword ? "No transactions match your search" : "Nothing here"}
               message={
                 keyword
-                  ? "Check the spelling, or search by student ID or issue ID instead."
-                  : filter === "overdue"
-                    ? "Every outstanding loan is within its due date."
-                    : "No transactions fall under this filter."
+                  ? "Check the spelling, or search by Book ID, student ID or issue ID instead."
+                  : "No transactions fall under this filter."
               }
               action={
                 keyword ? (
@@ -190,7 +172,6 @@ export const IssuedBooks = () => {
       <IssueDetailsDialog
         issue={viewing}
         book={viewing ? books.find((b) => b.id === viewing.bookId) : undefined}
-        today={today}
         onClose={() => setViewingId(null)}
         onReturn={openReturn}
       />

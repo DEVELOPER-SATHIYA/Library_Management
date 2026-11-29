@@ -1,7 +1,6 @@
 import { useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext";
-import { loanState } from "../../services/issue.service";
 import { PageHeader } from "../../components/layout/PageHeader";
 import { StatCard } from "../../components/dashboard/StatCard";
 import { QuickActions } from "../../components/dashboard/QuickActions";
@@ -19,10 +18,9 @@ export const Dashboard = () => {
   const stats = useMemo(() => {
     const totalCopies = books.reduce((s, b) => s + b.totalCopies, 0);
     const available = books.reduce((s, b) => s + b.availableCopies, 0);
-    const active = issues.filter((i) => i.status === "issued");
-    const overdue = active.filter((i) => loanState(i, today) === "overdue").length;
-    return { titles: books.length, totalCopies, available, issued: active.length, overdue };
-  }, [books, issues, today]);
+    const issued = issues.filter((i) => i.status === "issued").length;
+    return { titles: books.length, totalCopies, available, issued };
+  }, [books, issues]);
 
   return (
     <>
@@ -48,16 +46,15 @@ export const Dashboard = () => {
         <StatCard label="Total Book Copies" value={stats.totalCopies} hint="All registered copies" icon="layers" tone="info" />
         <StatCard label="Available Copies" value={stats.available} hint="Ready for issue" icon="check" tone="success" />
         <StatCard label="Currently Issued" value={stats.issued} hint="Awaiting return" icon="issued" tone="warning" />
-        <StatCard label="Overdue Books" value={stats.overdue} hint="Past the due date" icon="clock" tone="danger" />
       </StatsGrid>
 
       <DashboardGrid>
         <Column>
           <QuickActions />
-          <RecentTransactions issues={issues} books={books} today={today} />
+          <RecentTransactions issues={issues} books={books} />
         </Column>
         <Column>
-          <AlertsPanel books={books} issues={issues} today={today} />
+          <AlertsPanel books={books} />
         </Column>
       </DashboardGrid>
 

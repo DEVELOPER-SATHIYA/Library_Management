@@ -1,5 +1,5 @@
 /**
- * Minimal, dependency-free .xlsx writer: one worksheet, bold frozen header row,
+ * Minimal, dependency-free .xlsx writer: one or more worksheets, bold frozen header row,
  * text and number cells. Uses the browser's CompressionStream to deflate.
  */
 
@@ -45,14 +45,21 @@ const sheetXml = (header: string[], rows: CellValue[][], widths: number[]) => {
   );
 };
 
-const staticParts = (sheetName: string): Record<string, string> => ({
+const sheetName31 = (n: string) => esc(n.replace(/[\\/?*[\]:]/g, " ").slice(0, 31));
+
+const staticParts = (sheetNames: string[]): Record<string, string> => ({
   "[Content_Types].xml":
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">` +
     `<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>` +
     `<Default Extension="xml" ContentType="application/xml"/>` +
     `<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>` +
-    `<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>` +
+    sheetNames
+      .map(
+        (_, i) =>
+          `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`,
+      )
+      .join("") +
     `<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>` +
     `</Types>`,
   "_rels/.rels":
@@ -63,13 +70,18 @@ const staticParts = (sheetName: string): Record<string, string> => ({
   "xl/workbook.xml":
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-    `<sheets><sheet name="${esc(sheetName.slice(0, 31))}" sheetId="1" r:id="rId1"/></sheets>` +
+    `<sheets>${sheetNames.map((n, i) => `<sheet name="${sheetName31(n)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join("")}</sheets>` +
     `</workbook>`,
   "xl/_rels/workbook.xml.rels":
     `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
     `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">` +
-    `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>` +
-    `<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
+    sheetNames
+      .map(
+        (_, i) =>
+          `<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`,
+      )
+      .join("") +
+    `<Relationship Id="rId${sheetNames.length + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>` +
     `</Relationships>`,
   // Style 0 = normal, style 1 = bold header with a light fill.
   "xl/styles.xml":
@@ -175,15 +187,31 @@ export interface XlsxColumn {
 }
 
 /** Builds an .xlsx file with one sheet. */
-export const writeXlsx = (sheetName: string, columns: XlsxColumn[], rows: CellValue[][]): Promise<Blob> =>
+export interface XlsxSheetData {
+  name: string;
+  columns: XlsxColumn[];
+  rows: CellValue[][];
+}
+
+/** Builds an .xlsx file with one or more sheets. */
+export const writeXlsxBook = (sheets: XlsxSheetData[]): Promise<Blob> =>
   zip({
-    ...staticParts(sheetName),
-    "xl/worksheets/sheet1.xml": sheetXml(
-      columns.map((c) => c.header),
-      rows,
-      columns.map((c) => c.width ?? 14),
+    ...staticParts(sheets.map((s) => s.name)),
+    ...Object.fromEntries(
+      sheets.map((s, i) => [
+        `xl/worksheets/sheet${i + 1}.xml`,
+        sheetXml(
+          s.columns.map((c) => c.header),
+          s.rows,
+          s.columns.map((c) => c.width ?? 14),
+        ),
+      ]),
     ),
   });
+
+/** Builds an .xlsx file with one sheet. */
+export const writeXlsx = (sheetName: string, columns: XlsxColumn[], rows: CellValue[][]): Promise<Blob> =>
+  writeXlsxBook([{ name: sheetName, columns, rows }]);
 
 /** Saves a Blob through a temporary download link. */
 export const downloadBlob = (blob: Blob, fileName: string) => {

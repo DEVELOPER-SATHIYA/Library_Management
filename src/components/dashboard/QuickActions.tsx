@@ -6,7 +6,7 @@ const ACTIONS: { to: string; title: string; text: string; icon: IconName; tone: 
   { to: "/register-book", title: "Register Book", text: "Create a book record", icon: "register", tone: "primary" },
   { to: "/issue-return", title: "Issue Book", text: "Record a student borrowing a book", icon: "swap", tone: "success" },
   { to: "/issue-return?tab=return", title: "Return Book", text: "Close an outstanding loan", icon: "return", tone: "info" },
-  { to: "/issued-books?filter=overdue", title: "View Overdue", text: "Follow up on late returns", icon: "clock", tone: "danger" },
+  { to: "/issued-books", title: "Issued Books", text: "See every book currently on loan", icon: "issued", tone: "warning" },
 ];
 
 export const QuickActions = () => (

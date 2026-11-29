@@ -1,15 +1,11 @@
 import { useLocation } from "react-router-dom";
-import { useLibrary } from "../../context/LibraryContext";
-import { loanState } from "../../services/issue.service";
 import { Icon } from "../common/Icon";
-import { AdminChip, BellLink, HeaderActions, HeaderRoot, HeaderTitle, MenuButton } from "./layout.styles";
+import { DataFileStatus } from "./DataFileStatus";
+import { AdminChip, HeaderActions, HeaderRoot, HeaderTitle, MenuButton } from "./layout.styles";
 import { titleFor } from "./navItems";
 
 export const Header = ({ onMenu }: { onMenu: () => void }) => {
   const { pathname } = useLocation();
-  const { issues, today } = useLibrary();
- 
-  const overdue = issues.filter((i) => loanState(i, today) === "overdue").length;
   const { title, subtitle } = titleFor(pathname);
 
   return (
@@ -22,14 +18,7 @@ export const Header = ({ onMenu }: { onMenu: () => void }) => {
         {subtitle && <p>{subtitle}</p>}
       </HeaderTitle>
       <HeaderActions>
-        <BellLink
-          to="/issued-books?filter=overdue"
-          aria-label={`${overdue} overdue books`}
-          title={`${overdue} overdue book${overdue === 1 ? "" : "s"}`}
-        >
-          <Icon name="bell" size={19} />
-          {overdue > 0 && <span>{overdue}</span>}
-        </BellLink>
+        <DataFileStatus />
         <AdminChip>
           <div>A</div>
           <span>
@@ -37,7 +26,6 @@ export const Header = ({ onMenu }: { onMenu: () => void }) => {
             <small>Librarian</small>
           </span>
         </AdminChip>
-       
       </HeaderActions>
     </HeaderRoot>
   );

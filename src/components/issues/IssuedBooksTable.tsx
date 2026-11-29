@@ -1,7 +1,6 @@
 import type { ReactNode } from "react";
 import type { Book } from "../../types/book.types";
 import type { BookIssue } from "../../types/issue.types";
-import { loanState } from "../../services/issue.service";
 import { Button, Mono, Muted } from "../../styles/ui";
 import { formatDate } from "../../utils/date";
 import { LoanStatusBadge } from "../common/badges";
@@ -12,7 +11,6 @@ import { BookCell, Checkbox, DateCell, RowActions, StudentCell } from "./issues.
 interface IssuedBooksTableProps {
   issues: BookIssue[];
   books: Book[];
-  today: string;
   sort?: { key: string; dir: "asc" | "desc" };
   onSort?: (key: string) => void;
   onView: (i: BookIssue) => void;
@@ -28,7 +26,6 @@ interface IssuedBooksTableProps {
 export const IssuedBooksTable = ({
   issues,
   books,
-  today,
   sort,
   onSort,
   onView,
@@ -129,24 +126,11 @@ export const IssuedBooksTable = ({
       render: (i) => <DateCell>{formatDate(i.issueDate)}</DateCell>,
     },
     {
-      key: "dueDate",
-      header: "Due Date",
-      sortKey: "dueDate",
-      render: (i) => {
-        const s = loanState(i, today);
-        return (
-          <DateCell $tone={s === "overdue" ? "danger" : s === "dueSoon" ? "warning" : undefined}>
-            {formatDate(i.dueDate)}
-            {i.returnDate && (
-              <div>
-                <Muted>Returned {formatDate(i.returnDate)}</Muted>
-              </div>
-            )}
-          </DateCell>
-        );
-      },
+      key: "returnDate",
+      header: "Return Date",
+      render: (i) => (i.returnDate ? <DateCell>{formatDate(i.returnDate)}</DateCell> : <Muted>—</Muted>),
     },
-    { key: "status", header: "Status", render: (i) => <LoanStatusBadge issue={i} today={today} /> },
+    { key: "status", header: "Status", render: (i) => <LoanStatusBadge issue={i} /> },
     {
       key: "actions",
       header: "Actions",
@@ -174,7 +158,6 @@ export const IssuedBooksTable = ({
       empty={empty}
       resetKey={resetKey}
       pageSize={pageSize}
-      highlightRow={(i) => loanState(i, today) === "overdue"}
       onRowClick={onView}
       rowLabel={(i) => `View details of ${i.id}`}
       caption="Issued books"

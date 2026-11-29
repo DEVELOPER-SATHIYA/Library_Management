@@ -1,4 +1,4 @@
-import { useMemo, useState, type ChangeEvent, type FormEvent } from "react";
+import { useMemo, useState, type ChangeEvent, type FormEvent, type KeyboardEvent } from "react";
 import type { Book } from "../../types/book.types";
 import type { BookIssue, IssueFormErrors, IssueFormValues, IssueItem } from "../../types/issue.types";
 import { availableCopyIds } from "../../services/book.service";
@@ -22,8 +22,7 @@ import {
   Select,
   TextArea,
 } from "../../styles/ui";
-import { addDays, diffInDays, formatDate } from "../../utils/date";
-import { MAX_BOOKS_PER_STUDENT } from "../../utils/constants";
+import { formatDate } from "../../utils/date";
 import { BookCover } from "../common/BookCover";
 import { LoanStatusBadge } from "../common/badges";
 import { Icon } from "../common/Icon";
@@ -33,10 +32,11 @@ import {
   CartEmpty,
   CartItem,
   CartList,
-  Chip,
   HeldLoans,
-  LoanPeriod,
-  PickerRow,
+  SearchCombo,
+  SuggestItem,
+  SuggestList,
+  SuggestNote,
   Step,
   Steps,
   Summary,
@@ -47,14 +47,11 @@ import {
 interface IssueBookFormProps {
   books: Book[];
   issues: BookIssue[];
-  today: string;
   initialBookId?: string;
   /** Throws ServiceError on failure. */
   onConfirm: (values: IssueFormValues) => BookIssue[];
   onDone: (issues: BookIssue[]) => void;
 }
-
-const LOAN_PRESETS = [7, 14, 21, 30];
 
 type FieldKey = keyof IssueFormValues;
 
@@ -65,7 +62,7 @@ const initialItems = (books: Book[], bookId?: string): IssueItem[] =>
  * Issue one or more books to a single student in one transaction.
  * Each book becomes its own loan record (same student, dates and notes).
  */
-export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, onDone }: IssueBookFormProps) => {
+export const IssueBookForm = ({ books, issues, initialBookId, onConfirm, onDone }: IssueBookFormProps) => {
   const [values, setValues] = useState<IssueFormValues>(() => ({
     ...emptyIssueForm(),
     items: initialItems(books, initialBookId),
@@ -78,6 +75,8 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
   const [dirty, setDirty] = useState<Partial<Record<FieldKey, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<IssueFormErrors>({});
   const [bookQuery, setBookQuery] = useState("");
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(0);
   const [error, setError] = useState("");
 
   const errors = useMemo(() => validateIssueForm(values, books, issues), [values, books, issues]);
@@ -91,11 +90,17 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
   }, [issues]);
 
   const held = useMemo(() => activeLoansFor(values.studentId, issues), [values.studentId, issues]);
-  const slotsLeft = Math.max(0, MAX_BOOKS_PER_STUDENT - held.length - values.items.length);
 
   const bookOf = (id: string) => books.find((b) => b.id === id);
   const inCart = new Set(values.items.map((i) => i.bookId));
   const heldIds = new Set(held.map((h) => h.bookId));
+
+  /** Free copy whose Book ID (accession number) matches the search, if any — exact match first. */
+  const copyMatch = (b: Book, q: string) => {
+    if (!q) return undefined;
+    const free = availableCopyIds(b, issues);
+    return free.find((a) => a.toLowerCase() === q) ?? free.find((a) => a.toLowerCase().includes(q));
+  };
 
   const issuable = useMemo(() => {
     const q = bookQuery.trim().toLowerCase();
@@ -106,13 +111,11 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
           !q ||
           b.title.toLowerCase().includes(q) ||
           b.author.toLowerCase().includes(q) ||
-          b.id.toLowerCase().includes(q) ||
+          !!copyMatch(b, q) ||
           (b.isbn ?? "").replace(/-/g, "").includes(q.replace(/-/g, "")),
       )
       .sort((a, b) => a.title.localeCompare(b.title));
-  }, [books, bookQuery, values.items, held]);
-
-  const loanDays = values.issueDate && values.dueDate ? diffInDays(values.issueDate, values.dueDate) : 0;
+  }, [books, issues, bookQuery, values.items, held]);
 
   /* ---------- field handlers ---------- */
   const set = (k: Exclude<FieldKey, "items">) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
@@ -122,9 +125,6 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
     setServerErrors((s) => ({ ...s, [k]: undefined }));
     setValues((v) => {
       const next = { ...v, [k]: value };
-      // Keep the same loan length when the issue date moves.
-      if (k === "issueDate" && value && v.issueDate && v.dueDate)
-        next.dueDate = addDays(value, Math.max(0, diffInDays(v.issueDate, v.dueDate)));
       if (k === "studentId") {
         const match = knownStudents.find((s) => s.studentId.toLowerCase() === value.trim().toLowerCase());
         if (match && !v.studentName) {
@@ -145,8 +145,32 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
     setServerErrors((s) => ({ ...s, items: undefined }));
   };
   const addBook = (bookId: string) => {
-    if (!bookId) return;
-    updateItems((items) => (items.some((i) => i.bookId === bookId) ? items : [...items, { bookId, bookCopyId: "" }]));
+    const b = bookId ? bookOf(bookId) : undefined;
+    if (!b) return;
+    // Searched by Book ID? Issue that exact copy.
+    const copy = copyMatch(b, bookQuery.trim().toLowerCase()) ?? "";
+    updateItems((items) => (items.some((i) => i.bookId === bookId) ? items : [...items, { bookId, bookCopyId: copy }]));
+    setBookQuery("");
+    setPickerOpen(false);
+    setActiveIdx(0);
+  };
+
+  const SHOWN = 50;
+  const shown = issuable.slice(0, SHOWN);
+  const onPickerKey = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      setPickerOpen(true);
+      if (shown.length)
+        setActiveIdx((i) => (e.key === "ArrowDown" ? (i + 1) % shown.length : (i - 1 + shown.length) % shown.length));
+    } else if (e.key === "Enter") {
+      // Never submit the whole form from the search box.
+      e.preventDefault();
+      if (pickerOpen && shown[activeIdx]) addBook(shown[activeIdx].id);
+    } else if (e.key === "Escape" && pickerOpen) {
+      e.preventDefault();
+      setPickerOpen(false);
+    }
   };
   const removeBook = (bookId: string) => updateItems((items) => items.filter((i) => i.bookId !== bookId));
   const setCopy = (bookId: string, copy: string) =>
@@ -167,7 +191,7 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
     setSubmitted(true);
     const keys = Object.keys(errors);
     if (keys.length) {
-      document.getElementById(keys[0] === "items" ? "iss-addBook" : `iss-${keys[0]}`)?.focus();
+      document.getElementById(keys[0] === "items" ? "iss-bookSearch" : `iss-${keys[0]}`)?.focus();
       return;
     }
     setError("");
@@ -239,9 +263,7 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
               </div>
               <div>
                 <dt>Books held after this issue</dt>
-                <dd>
-                  {held.length + count} of {MAX_BOOKS_PER_STUDENT}
-                </dd>
+                <dd>{held.length + count}</dd>
               </div>
             </DetailList>
           </SummaryBox>
@@ -249,10 +271,8 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
             <h3>Loan</h3>
             <DetailList>
               <div>
-                <dt>Loan period</dt>
-                <dd>
-                  {formatDate(values.issueDate)} → {formatDate(values.dueDate)} ({loanDays} day{loanDays === 1 ? "" : "s"})
-                </dd>
+                <dt>Issue date</dt>
+                <dd>{formatDate(values.issueDate)}</dd>
               </div>
               <div>
                 <dt>Books</dt>
@@ -318,6 +338,139 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
           <div>{error}</div>
         </Banner>
       )}
+
+      <FormSection>
+        <legend>Books</legend>
+        <BookPicker>
+          <SearchCombo>
+            <Input
+              id="iss-bookSearch"
+              type="search"
+              role="combobox"
+              aria-expanded={pickerOpen}
+              aria-controls="iss-bookResults"
+              aria-autocomplete="list"
+              aria-activedescendant={pickerOpen && shown[activeIdx] ? `iss-opt-${shown[activeIdx].id}` : undefined}
+              aria-label="Search books to add"
+              autoComplete="off"
+              placeholder={`Search by Book ID, title, author or ISBN… (${issuable.length} available)`}
+              $invalid={!!errorFor("items")}
+              value={bookQuery}
+              onChange={(e) => {
+                setBookQuery(e.target.value);
+                setPickerOpen(true);
+                setActiveIdx(0);
+              }}
+              onFocus={() => setPickerOpen(true)}
+              onClick={() => setPickerOpen(true)}
+              onBlur={() => setPickerOpen(false)}
+              onKeyDown={onPickerKey}
+            />
+            {pickerOpen && (
+              <SuggestList id="iss-bookResults" role="listbox" aria-label="Matching books">
+                {shown.length === 0 ? (
+                  <SuggestNote>No matching books with an available copy.</SuggestNote>
+                ) : (
+                  shown.map((b, idx) => {
+                    const match = copyMatch(b, bookQuery.trim().toLowerCase());
+                    const shelf = match ? b.copies.find((c) => c.accNo === match)?.shelf : undefined;
+                    return (
+                      <SuggestItem
+                        key={b.id}
+                        id={`iss-opt-${b.id}`}
+                        role="option"
+                        aria-selected={idx === activeIdx}
+                        $active={idx === activeIdx}
+                        // Keep focus in the search box so the list doesn't close before the click lands.
+                        onMouseDown={(e) => e.preventDefault()}
+                        onMouseEnter={() => setActiveIdx(idx)}
+                        onClick={() => addBook(b.id)}
+                      >
+                        <BookCover book={b} />
+                        <div>
+                          <strong>{b.title}</strong>
+                          <small>
+                            {match ? `Book ID ${match}${shelf ? ` · Shelf ${shelf}` : ""} · ` : ""}
+                            {b.author} · {b.availableCopies} of {b.totalCopies} available
+                          </small>
+                        </div>
+                      </SuggestItem>
+                    );
+                  })
+                )}
+                {issuable.length > SHOWN && (
+                  <SuggestNote>
+                    Showing {SHOWN} of {issuable.length} — keep typing to narrow the list.
+                  </SuggestNote>
+                )}
+              </SuggestList>
+            )}
+          </SearchCombo>
+
+          {count === 0 ? (
+            <CartEmpty $invalid={!!errorFor("items")}>
+              <Icon name="books" size={20} />
+              No books added yet — search above and pick a book.
+            </CartEmpty>
+          ) : (
+            <>
+              <CartCount>
+                <strong>{booksLabel}</strong> selected
+              </CartCount>
+              <CartList>
+                {values.items.map((it, idx) => {
+                  const b = bookOf(it.bookId);
+                  if (!b) return null;
+                  const copies = availableCopyIds(b, issues);
+                  return (
+                    <CartItem key={it.bookId}>
+                      <BookCover book={b} />
+                      <div>
+                        <strong>
+                          {idx + 1}. {b.title}
+                        </strong>
+                        <small>
+                          {b.author} · {b.availableCopies} available
+                          {(() => {
+                            const shelf = b.copies.find((c) => c.accNo === it.bookCopyId)?.shelf;
+                            return shelf ? ` · Shelf ${shelf}` : "";
+                          })()}
+                        </small>
+                      </div>
+                      <Select
+                        aria-label={`Copy of ${b.title}`}
+                        value={it.bookCopyId}
+                        onChange={(e) => setCopy(b.id, e.target.value)}
+                      >
+                        <option value="">Auto-assign copy</option>
+                        {copies.map((c) => {
+                          const shelf = b.copies.find((x) => x.accNo === c)?.shelf;
+                          return (
+                            <option key={c} value={c}>
+                              Book ID {c}
+                              {shelf ? ` · Shelf ${shelf}` : ""}
+                            </option>
+                          );
+                        })}
+                      </Select>
+                      <IconButton
+                        type="button"
+                        $tone="danger"
+                        title="Remove"
+                        aria-label={`Remove ${b.title}`}
+                        onClick={() => removeBook(b.id)}
+                      >
+                        <Icon name="x" />
+                      </IconButton>
+                    </CartItem>
+                  );
+                })}
+              </CartList>
+            </>
+          )}
+          {err("items")}
+        </BookPicker>
+      </FormSection>
 
       <FormSection>
         <legend>Borrower information</legend>
@@ -388,15 +541,15 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
           <HeldLoans>
             <p>
               <Icon name="info" size={15} />
-              Already borrowed by this student ({held.length} of {MAX_BOOKS_PER_STUDENT}):
+              Already borrowed by this student ({held.length}):
             </p>
             <ul>
               {held.map((h) => (
                 <li key={h.id}>
                   <span>
-                    {bookOf(h.bookId)?.title ?? h.bookId} · due {formatDate(h.dueDate)}
+                    {bookOf(h.bookId)?.title ?? h.bookId} · issued {formatDate(h.issueDate)}
                   </span>
-                  <LoanStatusBadge issue={h} today={today} />
+                  <LoanStatusBadge issue={h} />
                 </li>
               ))}
             </ul>
@@ -405,103 +558,8 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
       </FormSection>
 
       <FormSection>
-        <legend>Books</legend>
-        <SectionHint>
-          Add every book the student is taking. Up to {MAX_BOOKS_PER_STUDENT} books per student, including ones they
-          already hold. Only titles with available copies are listed.
-        </SectionHint>
-
-        <BookPicker>
-          <PickerRow>
-            <Input
-              type="search"
-              placeholder="Filter by title, author, ISBN or Book ID…"
-              value={bookQuery}
-              onChange={(e) => setBookQuery(e.target.value)}
-              aria-label="Filter books"
-            />
-            <Select
-              id="iss-addBook"
-              value=""
-              disabled={slotsLeft === 0}
-              $invalid={!!errorFor("items")}
-              onChange={(e) => addBook(e.target.value)}
-              aria-label="Add a book"
-            >
-              <option value="">
-                {slotsLeft === 0
-                  ? "Book limit reached"
-                  : issuable.length
-                    ? `+ Add a book (${issuable.length} available)`
-                    : "No matching books with stock"}
-              </option>
-              {issuable.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.title} — {b.author} ({b.availableCopies} of {b.totalCopies} available)
-                </option>
-              ))}
-            </Select>
-          </PickerRow>
-
-          {count === 0 ? (
-            <CartEmpty $invalid={!!errorFor("items")}>
-              <Icon name="books" size={20} />
-              No books added yet — choose from the list above.
-            </CartEmpty>
-          ) : (
-            <>
-              <CartCount>
-                <strong>{booksLabel}</strong> selected
-                {slotsLeft > 0 ? ` · ${slotsLeft} more allowed` : " · limit reached"}
-              </CartCount>
-              <CartList>
-                {values.items.map((it, idx) => {
-                  const b = bookOf(it.bookId);
-                  if (!b) return null;
-                  const copies = availableCopyIds(b, issues);
-                  return (
-                    <CartItem key={it.bookId}>
-                      <BookCover book={b} />
-                      <div>
-                        <strong>
-                          {idx + 1}. {b.title}
-                        </strong>
-                        <small>
-                          {b.author} · {b.id} · Shelf {b.shelfNumber ?? "—"} · {b.availableCopies} available
-                        </small>
-                      </div>
-                      <Select
-                        aria-label={`Copy of ${b.title}`}
-                        value={it.bookCopyId}
-                        onChange={(e) => setCopy(b.id, e.target.value)}
-                      >
-                        <option value="">Auto-assign copy</option>
-                        {copies.map((c) => (
-                          <option key={c}>{c}</option>
-                        ))}
-                      </Select>
-                      <IconButton
-                        type="button"
-                        $tone="danger"
-                        title="Remove"
-                        aria-label={`Remove ${b.title}`}
-                        onClick={() => removeBook(b.id)}
-                      >
-                        <Icon name="x" />
-                      </IconButton>
-                    </CartItem>
-                  );
-                })}
-              </CartList>
-            </>
-          )}
-          {err("items")}
-        </BookPicker>
-      </FormSection>
-
-      <FormSection>
         <legend>Transaction details</legend>
-        <SectionHint>The same issue and due dates apply to every book in this transaction.</SectionHint>
+        <SectionHint>The same issue date applies to every book in this transaction.</SectionHint>
         <FormGrid>
           <Field>
             <Label htmlFor="iss-issueDate">
@@ -516,33 +574,6 @@ export const IssueBookForm = ({ books, issues, today, initialBookId, onConfirm, 
               $invalid={!!errorFor("issueDate")}
             />
             {err("issueDate")}
-          </Field>
-          <Field>
-            <Label htmlFor="iss-dueDate">
-              Due Date<Required>*</Required>
-            </Label>
-            <Input
-              id="iss-dueDate"
-              type="date"
-              value={values.dueDate}
-              min={values.issueDate}
-              onChange={set("dueDate")}
-              onBlur={blur("dueDate")}
-              $invalid={!!errorFor("dueDate")}
-            />
-            {err("dueDate")}
-            <LoanPeriod>
-              {LOAN_PRESETS.map((d) => (
-                <Chip
-                  key={d}
-                  type="button"
-                  $active={loanDays === d}
-                  onClick={() => values.issueDate && setValues((v) => ({ ...v, dueDate: addDays(v.issueDate, d) }))}
-                >
-                  {d} days
-                </Chip>
-              ))}
-            </LoanPeriod>
           </Field>
           <Field $span={2}>
             <Label htmlFor="iss-notes">Notes</Label>

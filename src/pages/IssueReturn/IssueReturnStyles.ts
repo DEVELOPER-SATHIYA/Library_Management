@@ -3,34 +3,43 @@ import styled from "styled-components";
 export const TabBar = styled.div`
   display: flex;
   gap: 4px;
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-  margin-bottom: 20px;
+  // border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  // margin-bottom: 20px;
 `;
 
 export const TabButton = styled.button<{ $active: boolean }>`
   display: inline-flex;
   align-items: center;
   gap: 8px;
+  border-radius: ${({ theme }) => theme.radius.sm};
   padding: 10px 16px;
   border: none;
   background: none;
   cursor: pointer;
   font-weight: 600;
-  margin-bottom: -1px;
+  // margin-bottom: -1px;
   color: ${({ theme, $active }) => ($active ? theme.colors.primary : theme.colors.textMuted)};
-  border-bottom: 2px solid ${({ theme, $active }) => ($active ? theme.colors.primary : "transparent")};
+  border:  2px solid ${({ theme, $active }) => ($active ? theme.colors.primary : "transparent")};
 
   &:hover { color: ${({ theme }) => theme.colors.text}; }
 `;
 
 export const Layout = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
+  /* Full width when there's only the main card; a 320px side column appears only if a second card is present. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   align-items: start;
 
+  &:has(> :nth-child(2)) {
+    grid-template-columns: minmax(0, 1fr) 320px;
+  }
+
   @media (max-width: 1100px) {
-    grid-template-columns: 1fr;
+    &,
+    &:has(> :nth-child(2)) {
+      grid-template-columns: 1fr;
+    }
   }
 `;
 

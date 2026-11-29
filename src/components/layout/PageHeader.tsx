@@ -4,14 +4,16 @@ import { PageHeaderActions, PageHeaderRoot } from "./layout.styles";
 interface PageHeaderProps {
   title: string;
   description?: string;
+  leftactions?: ReactNode;
   actions?: ReactNode;
 }
 
-export const PageHeader = ({ title, description, actions }: PageHeaderProps) => (
+export const PageHeader = ({ title, description, leftactions, actions }: PageHeaderProps) => (
   <PageHeaderRoot>
     <div>
-      <h2>{title}</h2>
-      {description && <p>{description}</p>}
+      {leftactions}
+      {/* <h2>{title}</h2>
+      {description && <p>{description}</p>} */}
     </div>
     {actions && <PageHeaderActions>{actions}</PageHeaderActions>}
   </PageHeaderRoot>

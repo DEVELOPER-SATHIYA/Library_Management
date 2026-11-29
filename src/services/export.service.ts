@@ -1,7 +1,6 @@
 import type { CatalogueCopy } from "../types/catalogue.types";
 import { formatDate } from "../utils/date";
 import { writeXlsx, type CellValue, type XlsxColumn } from "../utils/xlsxWriter";
-import { loanState } from "./issue.service";
 
 const COLUMNS: (XlsxColumn & { value: (c: CatalogueCopy) => CellValue })[] = [
   { header: "Book ID", width: 12, value: (c) => c.accNo },
@@ -16,18 +15,11 @@ const COLUMNS: (XlsxColumn & { value: (c: CatalogueCopy) => CellValue })[] = [
     header: "Status",
     width: 14,
     value: (c) =>
-      c.status === "available"
-        ? "Available"
-        : c.status === "unavailable"
-          ? "Not available"
-          : c.loan && loanState(c.loan) === "overdue"
-            ? "Overdue"
-            : "Issued",
+      c.status === "available" ? "Available" : c.status === "unavailable" ? "Not available" : "Issued",
   },
   { header: "Issued To", width: 28, value: (c) => c.loan?.studentName },
   { header: "Borrower ID", width: 12, value: (c) => c.loan?.studentId },
   { header: "Issue Date", width: 13, value: (c) => c.loan && formatDate(c.loan.issueDate) },
-  { header: "Due Date", width: 13, value: (c) => c.loan && formatDate(c.loan.dueDate) },
   { header: "Purchase Date", width: 14, value: (c) => c.purchaseDate && formatDate(c.purchaseDate) },
   { header: "Not Available Because", width: 24, value: (c) => c.withdrawnReason },
   { header: "Remarks", width: 34, value: (c) => c.remarks },

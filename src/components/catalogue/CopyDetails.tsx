@@ -39,7 +39,7 @@ export const CopyDetails = ({ copy, onClose, onEdit }: CopyDetailsProps) => {
     >
       <DetailList>
         <Row label="Status">
-          <CopyStatusBadge copy={copy} showOverdue />
+          <CopyStatusBadge copy={copy} />
         </Row>
         <Row label="Page">{copy.registerPage}</Row>
         <Row label="Shelf">{copy.shelf && <Mono>{copy.shelf}</Mono>}</Row>
@@ -56,7 +56,6 @@ export const CopyDetails = ({ copy, onClose, onEdit }: CopyDetailsProps) => {
               <Mono>{loan.id}</Mono>
             </Row>
             <Row label="Issue date">{formatDate(loan.issueDate)}</Row>
-            <Row label="Due date">{formatDate(loan.dueDate)}</Row>
           </>
         )}
         <Row label="Purchase date">{copy.purchaseDate && formatDate(copy.purchaseDate)}</Row>

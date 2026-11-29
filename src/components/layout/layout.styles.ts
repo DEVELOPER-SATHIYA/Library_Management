@@ -207,31 +207,25 @@ export const HeaderActions = styled.div`
   gap: 8px;
 `;
 
-export const BellLink = styled(NavLink)`
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 38px;
-  height: 38px;
-  border-radius: 50%;
-  color: ${({ theme }) => theme.colors.textMuted};
-  &:hover { background: ${({ theme }) => theme.colors.neutralSoft}; color: ${({ theme }) => theme.colors.text}; }
+export const FileChip = styled.div<{ $tone: "success" | "warning" | "danger" | "neutral" }>`
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 260px;
+  padding: 5px 12px;
+  border-radius: ${({ theme }) => theme.radius.pill};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  color: ${({ theme, $tone }) => ($tone === "neutral" ? theme.colors.textMuted : theme.colors[$tone])};
+  background: ${({ theme, $tone }) => ($tone === "neutral" ? theme.colors.surfaceAlt : theme.colors[`${$tone}Soft` as const])};
+  font-size: 12.5px;
 
-  span {
-    position: absolute;
-    top: 3px;
-    right: 2px;
-    min-width: 18px;
-    height: 18px;
-    padding: 0 5px;
-    border-radius: 9px;
-    background: ${({ theme }) => theme.colors.danger};
-    color: #fff;
-    font-size: 10.5px;
-    font-weight: 700;
-    display: grid;
-    place-items: center;
-    border: 2px solid #fff;
+  > svg { flex-shrink: 0; }
+  > span { min-width: 0; display: flex; flex-direction: column; line-height: 1.25; }
+  strong { color: ${({ theme }) => theme.colors.text}; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { font-size: 11px; }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
+    strong { display: none; }
   }
 `;
 

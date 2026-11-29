@@ -15,10 +15,8 @@ export const BookCell = styled.div`
   small { color: ${({ theme }) => theme.colors.textMuted}; font-size: 12px; }
 `;
 
-export const DateCell = styled.div<{ $tone?: "danger" | "warning" }>`
+export const DateCell = styled.div`
   white-space: nowrap;
-  color: ${({ theme, $tone }) => ($tone ? theme.colors[$tone] : "inherit")};
-  font-weight: ${({ $tone }) => ($tone ? 600 : 400)};
 `;
 
 export const RowActions = styled.div`
@@ -119,24 +117,6 @@ export const Step = styled.li<{ $state: "done" | "active" | "todo" }>`
   }
 `;
 
-export const LoanPeriod = styled.div`
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-`;
-
-export const Chip = styled.button<{ $active?: boolean }>`
-  padding: 4px 10px;
-  border-radius: 999px;
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-  border: 1px solid ${({ theme, $active }) => ($active ? theme.colors.primary : theme.colors.border)};
-  background: ${({ theme, $active }) => ($active ? theme.colors.primarySoft : theme.colors.surface)};
-  color: ${({ theme, $active }) => ($active ? theme.colors.primary : theme.colors.textMuted)};
-`;
-
-/* ---------- Return dialog ---------- */
 export const ReturnFacts = styled.div`
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -157,14 +137,45 @@ export const ReturnFacts = styled.div`
 `;
 
 /* ---------- Multi-book issue (cart) ---------- */
-export const PickerRow = styled.div`
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
-  gap: 10px;
+export const SearchCombo = styled.div`
+  position: relative;
+`;
 
-  @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
-    grid-template-columns: 1fr;
-  }
+export const SuggestList = styled.ul`
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 340px;
+  overflow-y: auto;
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+  background: ${({ theme }) => theme.colors.surface};
+  border: 1px solid ${({ theme }) => theme.colors.border};
+  border-radius: ${({ theme }) => theme.radius.md};
+  box-shadow: ${({ theme }) => theme.shadow.md};
+`;
+
+export const SuggestItem = styled.li<{ $active: boolean }>`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: ${({ theme }) => theme.radius.sm};
+  cursor: pointer;
+  background: ${({ theme, $active }) => ($active ? theme.colors.primarySoft : "transparent")};
+
+  > div { min-width: 0; }
+  strong { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  small { display: block; color: ${({ theme }) => theme.colors.textMuted}; font-size: 12px; }
+`;
+
+export const SuggestNote = styled.li`
+  padding: 8px 10px;
+  font-size: 12.5px;
+  color: ${({ theme }) => theme.colors.textMuted};
 `;
 
 export const CartCount = styled.p`
@@ -246,14 +257,13 @@ export const ReturnList = styled.ul`
   border-radius: ${({ theme }) => theme.radius.md};
 `;
 
-export const ReturnRow = styled.li<{ $late: boolean }>`
+export const ReturnRow = styled.li`
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) 150px 100px;
+  grid-template-columns: auto minmax(0, 1fr) 150px 130px;
   gap: 12px;
   align-items: center;
   padding: 12px;
   border-bottom: 1px solid ${({ theme }) => theme.colors.border};
-  border-left: 3px solid ${({ theme, $late }) => ($late ? theme.colors.danger : "transparent")};
   &:last-child { border-bottom: none; }
 
   strong { display: block; font-weight: 600; }
@@ -267,7 +277,7 @@ export const ReturnRow = styled.li<{ $late: boolean }>`
 
 export const ReturnHead = styled.div`
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 150px 100px;
+  grid-template-columns: minmax(0, 1fr) 150px 130px;
   gap: 12px;
   padding: 0 12px 0 58px; /* align with rows: 12px pad + 34px cover + 12px gap */
   font-size: 11.5px;
@@ -281,18 +291,6 @@ export const ReturnHead = styled.div`
   }
 `;
 
-export const TotalRow = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 10px 12px;
-  border-radius: ${({ theme }) => theme.radius.md};
-  background: ${({ theme }) => theme.colors.surfaceAlt};
-  font-size: 13px;
-  strong { font-size: 15px; }
-`;
-
-/* ---------- Row selection for bulk return ---------- */
 export const Checkbox = styled.input.attrs({ type: "checkbox" })`
   width: 16px;
   height: 16px;

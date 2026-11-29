@@ -9,7 +9,7 @@ export const Settings = () => (
       <EmptyState
         icon="settings"
         title="Settings are not available yet"
-        message="Loan period, fine rules and admin accounts will be configurable here in a later phase."
+        message="Admin accounts and library preferences will be configurable here in a later phase."
       />
     </Card>
   </>

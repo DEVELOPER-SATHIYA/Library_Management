@@ -71,49 +71,60 @@ const richText = (el: Element) =>
     .map((t) => t.textContent ?? "")
     .join("");
 
-/** Resolves the first sheet's file path via workbook.xml and its relationships. */
-const firstSheetPath = async (entries: ReturnType<typeof readZipEntries>) => {
+/** Sheet names and their file paths, in workbook order (via workbook.xml and its relationships). */
+const sheetPaths = async (entries: ReturnType<typeof readZipEntries>): Promise<{ name: string; path: string }[]> => {
   const workbook = await readText(entries, "xl/workbook.xml");
   const rels = await readText(entries, "xl/_rels/workbook.xml.rels");
-  if (workbook && rels) {
-    const sheet = parseXml(workbook).getElementsByTagName("sheet")[0];
+  if (!workbook || !rels) return [{ name: "Sheet1", path: "xl/worksheets/sheet1.xml" }];
+  const relEls = Array.from(parseXml(rels).getElementsByTagName("Relationship"));
+  return Array.from(parseXml(workbook).getElementsByTagName("sheet")).flatMap((sheet) => {
     const id =
-      sheet?.getAttribute("r:id") ??
-      sheet?.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
-    const rel = Array.from(parseXml(rels).getElementsByTagName("Relationship")).find(
-      (r) => r.getAttribute("Id") === id,
-    );
-    const target = rel?.getAttribute("Target");
-    if (target) return target.startsWith("/") ? target.slice(1) : `xl/${target}`;
-  }
-  return "xl/worksheets/sheet1.xml";
+      sheet.getAttribute("r:id") ??
+      sheet.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "id");
+    const target = relEls.find((r) => r.getAttribute("Id") === id)?.getAttribute("Target");
+    if (!target) return [];
+    return [{ name: sheet.getAttribute("name") ?? "", path: target.startsWith("/") ? target.slice(1) : `xl/${target}` }];
+  });
 };
 
-export const readXlsxRows = async (buf: ArrayBuffer): Promise<string[][]> => {
+export interface XlsxSheet {
+  name: string;
+  rows: string[][];
+}
+
+/** Every worksheet as rows of strings, in workbook order. */
+export const readXlsxSheets = async (buf: ArrayBuffer): Promise<XlsxSheet[]> => {
   const entries = readZipEntries(buf);
 
   const sharedXml = await readText(entries, "xl/sharedStrings.xml");
   const shared = sharedXml ? Array.from(parseXml(sharedXml).getElementsByTagName("si")).map(richText) : [];
 
-  const sheetXml = await readText(entries, await firstSheetPath(entries));
-  if (!sheetXml) throw new Error("The spreadsheet has no worksheet");
-
-  const rows: string[][] = [];
-  for (const rowEl of Array.from(parseXml(sheetXml).getElementsByTagName("row"))) {
-    const row: string[] = [];
-    for (const c of Array.from(rowEl.getElementsByTagName("c"))) {
-      const type = c.getAttribute("t");
-      let value: string;
-      if (type === "inlineStr") {
-        const is = c.getElementsByTagName("is")[0];
-        value = is ? richText(is) : "";
-      } else {
-        const raw = c.getElementsByTagName("v")[0]?.textContent ?? "";
-        value = type === "s" ? shared[Number(raw)] ?? "" : raw;
+  const sheets: XlsxSheet[] = [];
+  for (const { name, path } of await sheetPaths(entries)) {
+    const sheetXml = await readText(entries, path);
+    if (!sheetXml) continue;
+    const rows: string[][] = [];
+    for (const rowEl of Array.from(parseXml(sheetXml).getElementsByTagName("row"))) {
+      const row: string[] = [];
+      for (const c of Array.from(rowEl.getElementsByTagName("c"))) {
+        const type = c.getAttribute("t");
+        let value: string;
+        if (type === "inlineStr") {
+          const is = c.getElementsByTagName("is")[0];
+          value = is ? richText(is) : "";
+        } else {
+          const raw = c.getElementsByTagName("v")[0]?.textContent ?? "";
+          value = type === "s" ? shared[Number(raw)] ?? "" : raw;
+        }
+        row[columnIndex(c.getAttribute("r") ?? "")] = value;
       }
-      row[columnIndex(c.getAttribute("r") ?? "")] = value;
+      rows.push(Array.from(row, (v) => v ?? ""));
     }
-    rows.push(Array.from(row, (v) => v ?? ""));
+    sheets.push({ name, rows });
   }
-  return rows;
+  if (sheets.length === 0) throw new Error("The spreadsheet has no worksheet");
+  return sheets;
 };
+
+/** First worksheet only. */
+export const readXlsxRows = async (buf: ArrayBuffer): Promise<string[][]> => (await readXlsxSheets(buf))[0].rows;

@@ -1,14 +1,13 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Book } from "../../types/book.types";
 import type { BookIssue, ReturnCondition, ReturnFormValues, ReturnItem } from "../../types/issue.types";
-import { FINE_PER_DAY, returnItemFor } from "../../services/issue.service";
+import { returnItemFor } from "../../services/issue.service";
 import { Banner, Button, Field, FieldError, FormGrid, Input, Label, Required, Select, TextArea } from "../../styles/ui";
 import { diffInDays, formatDate } from "../../utils/date";
 import { BookCover } from "../common/BookCover";
-import { StatusBadge } from "../common/StatusBadge";
 import { Icon } from "../common/Icon";
 import { Modal } from "../common/Modal";
-import { ReturnHead, ReturnList, ReturnRow, TotalRow } from "./issues.styles";
+import { ReturnHead, ReturnList, ReturnRow } from "./issues.styles";
 
 interface ReturnBookDialogProps {
   /** Loans being returned together (empty = closed). */
@@ -29,7 +28,7 @@ const CONDITIONS: { value: ReturnCondition; label: string }[] = [
 
 /**
  * Return one or many books in one step. The return date and remarks are shared;
- * condition and fine are recorded per book. Late books get a suggested fine.
+ * condition and the shelf it goes back on are recorded per book.
  */
 export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: ReturnBookDialogProps) => {
   const [returnDate, setReturnDate] = useState(today);
@@ -41,16 +40,10 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
   useEffect(() => {
     setReturnDate(today);
     setRemarks("");
-    setItems(issues.map((i) => returnItemFor(i, today)));
+    setItems(issues.map((i) => returnItemFor(i)));
     setError("");
     // Reset only when a different set of loans is opened.
   }, [key, today]);
-
-  const lateCount = useMemo(
-    () => issues.filter((i) => returnDate && diffInDays(i.dueDate, returnDate) > 0).length,
-    [issues, returnDate],
-  );
-  const totalFine = items.reduce((sum, it) => sum + (Number(it.fineAmount) || 0), 0);
 
   if (issues.length === 0) return null;
 
@@ -62,14 +55,6 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
 
   const changeDate = (d: string) => {
     setReturnDate(d);
-    // Re-suggest fines for the new date (keeps chosen conditions).
-    setItems((prev) =>
-      issues.map((i) => {
-        const p = prev.find((x) => x.issueId === i.id);
-        const s = d ? returnItemFor(i, d) : { issueId: i.id, returnCondition: "good" as const, fineAmount: "" };
-        return { ...s, returnCondition: p?.returnCondition ?? "good" };
-      }),
-    );
     setError("");
   };
 
@@ -130,46 +115,23 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
         </Field>
       </FormGrid>
 
-      {lateCount > 0 ? (
-        <Banner $tone="danger">
-          <Icon name="alert" />
-          <div>
-            <strong>
-              {count === 1 ? "Returned late" : `${lateCount} of ${count} books returned late`}.
-            </strong>{" "}
-            A suggested fine of ₹{FINE_PER_DAY}/day has been filled in — adjust or clear it as needed.
-          </div>
-        </Banner>
-      ) : (
-        <Banner $tone="success">
-          <Icon name="check" />
-          <div>{count === 1 ? "Returned on time" : "All books returned on time"} — no fine due.</div>
-        </Banner>
-      )}
-
       <ReturnHead>
         <span>Book</span>
         <span>Condition</span>
-        <span>Fine (₹)</span>
+        <span>Shelf</span>
       </ReturnHead>
       <ReturnList>
         {issues.map((i) => {
           const b = bookOf(i.bookId);
           const item = items.find((it) => it.issueId === i.id);
-          const late = returnDate ? Math.max(0, diffInDays(i.dueDate, returnDate)) : 0;
           return (
-            <ReturnRow key={i.id} $late={late > 0}>
+            <ReturnRow key={i.id}>
               {b ? <BookCover book={b} /> : <span />}
               <div>
                 <strong>{b?.title ?? i.bookId}</strong>
                 <small>
-                  {i.bookCopyId ?? i.bookId} · {i.id} · issued {formatDate(i.issueDate)} · due {formatDate(i.dueDate)}
+                  {i.bookCopyId ?? i.bookId} · {i.id} · issued {formatDate(i.issueDate)}
                 </small>
-                {late > 0 && (
-                  <StatusBadge tone="danger">
-                    {late} day{late === 1 ? "" : "s"} late
-                  </StatusBadge>
-                )}
               </div>
               <Select
                 aria-label={`Condition of ${b?.title ?? i.bookId}`}
@@ -183,28 +145,17 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
                 ))}
               </Select>
               <Input
-                aria-label={`Fine for ${b?.title ?? i.bookId}`}
-                type="number"
-                min={0}
-                placeholder="0"
-                value={item?.fineAmount ?? ""}
-                onChange={(e) => patch(i.id, { fineAmount: e.target.value })}
+                aria-label={`Shelf for ${b?.title ?? i.bookId}`}
+                placeholder="e.g. CWA3-1"
+                title={i.shelf ? `Was on shelf ${i.shelf} when issued` : "Shelf to put this book back on"}
+                value={item?.shelf ?? ""}
+                onChange={(e) => patch(i.id, { shelf: e.target.value })}
               />
             </ReturnRow>
           );
         })}
       </ReturnList>
 
-      {count > 1 && (
-        <TotalRow>
-          <span>
-            {count} books · {lateCount} late
-          </span>
-          <span>
-            Total fine <strong>₹{totalFine}</strong>
-          </span>
-        </TotalRow>
-      )}
 
       {error && (
         <Banner $tone="danger">

@@ -43,7 +43,7 @@ export const copyToForm = (b: Book, c: BookCopy): BookFormValues => ({
   publisher: b.publisher ?? "",
   edition: b.edition ?? "",
   publicationYear: b.publicationYear ? String(b.publicationYear) : "",
-  shelfNumber: c.shelf ?? b.shelfNumber ?? "",
+  shelfNumber: c.shelf ?? "",
   registerPage: c.registerPage ?? "",
   price: c.price ?? "",
 });

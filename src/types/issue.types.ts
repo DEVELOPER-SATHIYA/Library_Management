@@ -1,7 +1,4 @@
-/**
- * Only "issued" and "returned" are stored. "Overdue" is derived from the
- * due date and today's date while the loan is still issued.
- */
+/** A loan is either still out ("issued") or closed ("returned"). There are no due dates. */
 export type IssueStatus = "issued" | "returned";
 
 export type ReturnCondition = "good" | "fair" | "damaged" | "lost";
@@ -16,21 +13,19 @@ export interface BookIssue {
   bookId: string;
   bookCopyId?: string;
   issueDate: string; // YYYY-MM-DD
-  dueDate: string; // YYYY-MM-DD
   returnDate?: string; // YYYY-MM-DD
   status: IssueStatus;
   notes?: string;
   returnCondition?: ReturnCondition;
   returnRemarks?: string;
-  fineAmount?: number;
+  /** Shelf the copy was on when it was issued (its shelf is cleared while on loan). */
+  shelf?: string;
 }
 
-/** Display-only state computed at runtime. */
-export type LoanState = "issued" | "dueSoon" | "overdue" | "returned";
+/** "all" = every outstanding loan; "returned" = closed loans. */
+export type IssuedFilter = "all" | "returned";
 
-export type IssuedFilter = "all" | "issued" | "dueSoon" | "overdue" | "returned";
-
-export type IssueSortKey = "issueDate" | "dueDate";
+export type IssueSortKey = "issueDate";
 
 /** One book in a multi-book issue. */
 export interface IssueItem {
@@ -39,7 +34,7 @@ export interface IssueItem {
   bookCopyId: string;
 }
 
-/** A single issue session: one student, one or more books, shared dates. */
+/** A single issue session: one student, one or more books, one issue date. */
 export interface IssueFormValues {
   studentId: string;
   studentName: string;
@@ -47,7 +42,6 @@ export interface IssueFormValues {
   studentPhone: string;
   items: IssueItem[];
   issueDate: string;
-  dueDate: string;
   notes: string;
 }
 
@@ -57,7 +51,8 @@ export type IssueFormErrors = Partial<Record<keyof IssueFormValues, string>>;
 export interface ReturnItem {
   issueId: string;
   returnCondition: ReturnCondition;
-  fineAmount: string;
+  /** Shelf to put the copy back on. */
+  shelf: string;
 }
 
 /** A single return session: one or more loans, shared return date and remarks. */

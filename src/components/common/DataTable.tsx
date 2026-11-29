@@ -33,7 +33,7 @@ interface DataTableProps<T> {
   sort?: { key: string; dir: "asc" | "desc" };
   onSort?: (key: string) => void;
   pageSize?: number;
-  /** Rows to tint (e.g. overdue). */
+  /** Rows to tint. */
   highlightRow?: (row: T) => boolean;
   /** Reset to page 1 whenever this value changes (e.g. search/filter). */
   resetKey?: string;

@@ -104,14 +104,14 @@ export const Books = () => {
             {c.loan.studentName}
             <br />
             <Muted>
-              <small>due {formatDate(c.loan.dueDate)}</small>
+              <small>since {formatDate(c.loan.issueDate)}</small>
             </Muted>
           </div>
         ) : (
           <Muted>—</Muted>
         ),
     },
-    { key: "status", header: "Status", render: (c) => <CopyStatusBadge copy={c} showOverdue /> },
+    { key: "status", header: "Status", render: (c) => <CopyStatusBadge copy={c} /> },
     {
       key: "actions",
       header: "Actions",

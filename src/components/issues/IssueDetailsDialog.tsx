@@ -11,7 +11,6 @@ import { SelectedBook } from "./issues.styles";
 interface IssueDetailsDialogProps {
   issue: BookIssue | null;
   book?: Book;
-  today: string;
   onClose: () => void;
   onReturn: (i: BookIssue) => void;
 }
@@ -23,7 +22,7 @@ const conditionLabel: Record<string, string> = {
   lost: "Lost",
 };
 
-export const IssueDetailsDialog = ({ issue, book, today, onClose, onReturn }: IssueDetailsDialogProps) => {
+export const IssueDetailsDialog = ({ issue, book, onClose, onReturn }: IssueDetailsDialogProps) => {
   if (!issue) return null;
   return (
     <Modal
@@ -60,7 +59,7 @@ export const IssueDetailsDialog = ({ issue, book, today, onClose, onReturn }: Is
         <div>
           <dt>Status</dt>
           <dd>
-            <LoanStatusBadge issue={issue} today={today} />
+            <LoanStatusBadge issue={issue} />
           </dd>
         </div>
         <div>
@@ -81,10 +80,6 @@ export const IssueDetailsDialog = ({ issue, book, today, onClose, onReturn }: Is
           <dt>Issue date</dt>
           <dd>{formatDate(issue.issueDate)}</dd>
         </div>
-        <div>
-          <dt>Due date</dt>
-          <dd>{formatDate(issue.dueDate)}</dd>
-        </div>
         {issue.status === "returned" && (
           <>
             <div>
@@ -94,10 +89,6 @@ export const IssueDetailsDialog = ({ issue, book, today, onClose, onReturn }: Is
             <div>
               <dt>Condition</dt>
               <dd>{issue.returnCondition ? conditionLabel[issue.returnCondition] : "—"}</dd>
-            </div>
-            <div>
-              <dt>Fine</dt>
-              <dd>{issue.fineAmount ? `₹${issue.fineAmount}` : "—"}</dd>
             </div>
             <div>
               <dt>Return remarks</dt>
