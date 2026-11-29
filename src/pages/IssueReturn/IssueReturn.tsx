@@ -11,7 +11,6 @@ import { IssuedBooksTable } from "../../components/issues/IssuedBooksTable";
 import { IssueDetailsDialog } from "../../components/issues/IssueDetailsDialog";
 import { ReturnBookDialog } from "../../components/issues/ReturnBookDialog";
 import { SelectionBar } from "../../components/issues/issues.styles";
-import { LoanStatusBadge } from "../../components/common/badges";
 import { SearchBar } from "../../components/common/SearchBar";
 import { EmptyState } from "../../components/common/EmptyState";
 import { Icon } from "../../components/common/Icon";
@@ -22,8 +21,6 @@ import {
   DoneList,
   Layout,
   SearchRow,
-  SideEmpty,
-  SideList,
   StudentMatch,
   TabBar,
   TabButton,
@@ -72,8 +69,6 @@ export const IssueReturn = () => {
   }, [keyword, outstanding, issues]);
 
   const selectedLoans = issues.filter((i) => selected.has(i.id) && i.status === "issued");
-  const todaysIssues = issues.filter((i) => i.issueDate === today && i.status === "issued");
-  const todaysReturns = issues.filter((i) => i.returnDate === today);
   const viewing = viewingId ? issues.find((i) => i.id === viewingId) ?? null : null;
 
   const switchTab = (t: TabKey) => setParams(t === "issue" ? {} : { tab: t }, { replace: true });
