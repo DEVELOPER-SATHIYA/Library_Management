@@ -241,8 +241,13 @@ const LOAN_COLUMNS = [
   { header: "shelf_when_issued", width: 17 },
 ];
 
-/** Builds the workbook (register sheet + Loans sheet) for the current library state. */
-export const writeLibraryFile = (data: LibraryData): Promise<Blob> => {
+/**
+ * Builds the workbook (register sheet + Loans sheet) for the current library state.
+ * Pass `onlyCopies` (accession numbers) to write just those copies and their loans —
+ * used by the All Books download so a filtered file keeps the same layout.
+ */
+export const writeLibraryFile = (data: LibraryData, onlyCopies?: ReadonlySet<string>): Promise<Blob> => {
+  const keep = (accNo?: string) => !onlyCopies || (!!accNo && onlyCopies.has(accNo));
   const active = new Map<string, BookIssue>();
   data.issues.forEach((i) => i.status === "issued" && i.bookCopyId && active.set(i.bookCopyId, i));
   const titleOf = new Map(data.books.map((b) => [b.id, b.title]));
@@ -251,7 +256,7 @@ export const writeLibraryFile = (data: LibraryData): Promise<Blob> => {
     name: "data",
     columns: REGISTER_COLUMNS,
     rows: data.books.flatMap((b) =>
-      b.copies.map((c) => {
+      b.copies.filter((c) => keep(c.accNo)).map((c) => {
         const loan = c.withdrawnReason ? undefined : active.get(c.accNo);
         return [
           num(c.serial),
@@ -279,7 +284,7 @@ export const writeLibraryFile = (data: LibraryData): Promise<Blob> => {
   const loans: XlsxSheetData = {
     name: LOANS_SHEET,
     columns: LOAN_COLUMNS,
-    rows: data.issues.map((i) => [
+    rows: data.issues.filter((i) => keep(i.bookCopyId)).map((i) => [
       i.id,
       num(i.bookCopyId),
       titleOf.get(i.bookId),

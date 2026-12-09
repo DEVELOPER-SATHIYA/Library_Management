@@ -63,12 +63,12 @@ export const Books = () => {
 
   const filtersActive = !!keyword || status !== "all";
 
-  /** Exports exactly the rows matching the current search / status filter, in the current sort order. */
+  /** Exports the rows matching the current search / status filter, in the same layout as LibraryData.xlsx. */
   const download = async () => {
     setDownloading(true);
     try {
-      const blob = await exportCopiesXlsx(rows);
-      const name = `all-books${filtersActive ? "-filtered" : ""}-${todayISO()}.xlsx`;
+      const blob = await exportCopiesXlsx({ books, issues }, rows);
+      const name = `LibraryData${filtersActive ? "-filtered" : ""}-${todayISO()}.xlsx`;
       downloadBlob(blob, name);
       notify("success", "Download ready", `${rows.length} book${rows.length === 1 ? "" : "s"} saved to ${name}.`);
     } catch (e) {
