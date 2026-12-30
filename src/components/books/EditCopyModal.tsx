@@ -43,9 +43,9 @@ export const EditCopyModal = ({ target, onClose, onSaved }: EditCopyModalProps) 
         submitLabel="Save changes"
         showReset={false}
         onCancel={onClose}
-        onSubmit={(values) => {
+        onSubmit={async (values) => {
           try {
-            const res = updateCopy(target, values);
+            const res = await updateCopy(target, values);
             notify("success", "Book updated", `${res.book.title} (Book ID ${res.copy.accNo}) has been saved.`);
             onSaved?.({ bookId: res.book.id, accNo: res.copy.accNo });
             onClose();

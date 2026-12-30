@@ -3,8 +3,10 @@ import { createContext, useContext } from "react";
 /** The provider component lives in AuthProvider.tsx (kept separate so Vite Fast Refresh works). */
 export interface AuthContextValue {
   isAdmin: boolean;
-  /** Returns true when the credentials are correct. */
-  login: (email: string, password: string) => boolean;
+  /** Session token from the Google Sheet backend, or null when signed out. */
+  token: string | null;
+  /** Rejects with a readable message when the login isn't accepted. */
+  login: (email: string, password: string) => Promise<void>;
   logout: () => void;
 }
 

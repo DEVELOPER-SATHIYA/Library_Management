@@ -1,7 +1,6 @@
 import type { Book } from "../../types/book.types";
+import { clothColor } from "../../styles/brand";
 import { Cover } from "./common.styles";
-
-const hueFor = (s: string) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
 const initials = (title: string) =>
   title
@@ -14,7 +13,7 @@ const initials = (title: string) =>
 
 /** Generated cover placeholder (initials on a colour derived from the title). */
 export const BookCover = ({ book, size = "sm" }: { book: Pick<Book, "title">; size?: "sm" | "lg" }) => (
-  <Cover $hue={hueFor(book.title || "?")} $size={size} aria-hidden="true">
+  <Cover $color={clothColor(book.title || "?")} $size={size} aria-hidden="true">
     {initials(book.title || "?")}
   </Cover>
 );

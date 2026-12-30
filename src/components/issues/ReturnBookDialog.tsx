@@ -15,8 +15,8 @@ interface ReturnBookDialogProps {
   books: Book[];
   today: string;
   onCancel: () => void;
-  /** Should throw (ServiceError) on failure; the message is shown inline. */
-  onConfirm: (values: ReturnFormValues) => void;
+  /** Should reject on failure; the message is shown inline. */
+  onConfirm: (values: ReturnFormValues) => Promise<void>;
 }
 
 const CONDITIONS: { value: ReturnCondition; label: string }[] = [
@@ -35,6 +35,7 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
   const [remarks, setRemarks] = useState("");
   const [items, setItems] = useState<ReturnItem[]>([]);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const key = issues.map((i) => i.id).join(",");
   useEffect(() => {
@@ -61,11 +62,15 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
   const patch = (id: string, change: Partial<ReturnItem>) =>
     setItems((prev) => prev.map((it) => (it.issueId === id ? { ...it, ...change } : it)));
 
-  const submit = () => {
+  const submit = async () => {
+    setSaving(true);
+    setError("");
     try {
-      onConfirm({ returnDate, returnRemarks: remarks, items });
+      await onConfirm({ returnDate, returnRemarks: remarks, items });
     } catch (e) {
       setError(e instanceof Error ? e.message : "Something went wrong.");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -78,12 +83,12 @@ export const ReturnBookDialog = ({ issues, books, today, onCancel, onConfirm }: 
       onClose={onCancel}
       footer={
         <>
-          <Button type="button" $variant="secondary" onClick={onCancel}>
+          <Button type="button" $variant="secondary" disabled={saving} onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="button" $variant="success" onClick={submit} disabled={!returnDate || beforeIssue}>
+          <Button type="button" $variant="success" onClick={submit} disabled={saving || !returnDate || beforeIssue}>
             <Icon name="return" />
-            Confirm return{count > 1 ? ` of ${count} books` : ""}
+            {saving ? "Saving…" : `Confirm return${count > 1 ? ` of ${count} books` : ""}`}
           </Button>
         </>
       }

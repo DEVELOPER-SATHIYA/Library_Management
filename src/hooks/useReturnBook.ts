@@ -17,10 +17,10 @@ export const useReturnBook = (onReturned?: (ids: string[]) => void) => {
   }, []);
   const close = useCallback(() => setTargets([]), []);
 
-  /** Throws on validation failure so the dialog can show the message inline. */
+  /** Rejects when it can't be saved so the dialog can show the message inline. */
   const confirm = useCallback(
-    (values: ReturnFormValues) => {
-      const results = returnBooks(values);
+    async (values: ReturnFormValues) => {
+      const results = await returnBooks(values);
       const students = [...new Set(results.map((r) => r.studentName))].join(", ");
       const what =
         results.length === 1 ? getBook(results[0].bookId)?.title ?? results[0].bookId : `${results.length} books`;

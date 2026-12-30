@@ -1,7 +1,7 @@
 # Library Management System — Admin Panel (Phase 1)
 
 Admin-only frontend built with **React 18 + TypeScript + Vite**, routing with **react-router-dom** and styling with **styled-components**.
-There is **no database yet** — all data comes from sample records in `src/data/` and lives in React state for the session (a page refresh resets it).
+The data lives in a **Google Sheet** shared by every device. Setup steps: [google-sheet/SETUP.md](google-sheet/SETUP.md).
 
 ## Run it
 
@@ -48,11 +48,3 @@ src/
 ├── routes/          AdminRoutes.tsx
 └── App.tsx
 ```
-
-## Connecting a database later
-
-1. Build API endpoints for books and issues.
-2. Make the functions in `src/services/*.service.ts` call those endpoints (make them `async`).
-3. In `src/context/LibraryContext.tsx`, load the initial data from the API instead of `src/data/` and `await` the service calls.
-
-Pages and components only talk to the context, so they shouldn't need changes.

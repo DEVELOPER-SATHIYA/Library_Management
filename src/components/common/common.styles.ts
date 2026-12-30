@@ -168,7 +168,7 @@ export const Overlay = styled.div`
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(15, 23, 42, 0.5);
+  background: rgba(6, 40, 45, 0.55);
   animation: ${fadeIn} 0.15s ease-out;
 `;
 
@@ -207,6 +207,7 @@ export const DialogBody = styled.div`
 export const DialogFooter = styled.footer`
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
   padding: 14px 20px;
   border-top: 1px solid ${({ theme }) => theme.colors.border};
@@ -292,7 +293,7 @@ export const ToastCard = styled.div<{ $tone: "success" | "error" | "warning" | "
 `;
 
 /* ---------- Cover thumbnail ---------- */
-export const Cover = styled.div<{ $hue: number; $size?: "sm" | "lg" }>`
+export const Cover = styled.div<{ $color: string; $size?: "sm" | "lg" }>`
   width: ${({ $size }) => ($size === "lg" ? "96px" : "34px")};
   height: ${({ $size }) => ($size === "lg" ? "136px" : "46px")};
   border-radius: 4px;
@@ -303,7 +304,7 @@ export const Cover = styled.div<{ $hue: number; $size?: "sm" | "lg" }>`
   font-weight: 700;
   font-size: ${({ $size }) => ($size === "lg" ? "26px" : "12px")};
   color: #fff;
-  background: linear-gradient(150deg, hsl(${({ $hue }) => $hue} 55% 52%), hsl(${({ $hue }) => $hue + 30} 50% 35%));
+  background: ${({ $color }) => $color};
   box-shadow: inset 3px 0 0 rgba(0, 0, 0, 0.18);
 
   img { width: 100%; height: 100%; object-fit: cover; }

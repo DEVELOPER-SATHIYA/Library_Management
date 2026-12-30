@@ -58,7 +58,7 @@ export const Dashboard = () => {
         </Column>
       </DashboardGrid>
 
-      <Notice>Figures are generated from sample data for the UI preview — not actual library information.</Notice>
+      <Notice>Figures come from the library's Google Sheet.</Notice>
     </>
   );
 };

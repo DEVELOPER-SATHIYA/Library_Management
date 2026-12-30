@@ -1,6 +1,6 @@
 /**
  * Issue service — creates and closes borrowing transactions in memory.
- * Replace with API calls when the database is connected.
+ * LibraryProvider runs them on the latest data and saves the result to the Google Sheet.
  */
 import type { Book } from "../types/book.types";
 import type {
@@ -12,7 +12,7 @@ import type {
   ReturnFormValues,
   ReturnItem,
 } from "../types/issue.types";
-import { ServiceError, availableCopyIds } from "./book.service";
+import { SHELF_CODE, SHELF_HINT, ServiceError, availableCopyIds } from "./book.service";
 import { diffInDays, isValidISODate, todayISO } from "../utils/date";
 
 export const emptyIssueForm = (): IssueFormValues => ({
@@ -140,6 +140,7 @@ export const returnIssues = (
     if (diffInDays(existing.issueDate, r.returnDate) < 0)
       throw new ServiceError(`Return date can't be before the issue date of ${existing.id}.`);
     const shelf = (item.shelf ?? "").trim().toUpperCase() || undefined;
+    if (shelf && !SHELF_CODE.test(shelf)) throw new ServiceError(`"${shelf}" is not a shelf code. ${SHELF_HINT}`);
 
     const issue: BookIssue = {
       ...existing,

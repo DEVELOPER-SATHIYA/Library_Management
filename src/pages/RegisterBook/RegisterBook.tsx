@@ -90,7 +90,7 @@ export const RegisterBook = () => {
           <CardHeader>
             <div>
               <h2>New Book Registration</h2>
-              <p>Changes are kept in this browser tab until the database is connected.</p>
+              <p>Saved to the library's Google Sheet, so every device sees it.</p>
             </div>
           </CardHeader>
           <CardBody>
@@ -99,9 +99,9 @@ export const RegisterBook = () => {
               initialValues={initialValues}
               books={books}
               submitLabel="Register Book"
-              onSubmit={(values) => {
+              onSubmit={async (values) => {
                 try {
-                  const res = registerCopy(values);
+                  const res = await registerCopy(values);
                   notify("success", "Book registered", `${res.book.title} was added as Book ID ${res.copy.accNo}.`);
                   setCreated({ bookId: res.book.id, accNo: res.copy.accNo, newTitle: res.newTitle });
                   setFormKey((k) => k + 1);

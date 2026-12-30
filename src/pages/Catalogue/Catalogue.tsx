@@ -3,7 +3,6 @@ import { useAuth } from "../../context/AuthContext";
 import { useLibrary } from "../../context/LibraryContext";
 import { filterCopies, listCopies } from "../../services/catalogue.service";
 import type { CatalogueCopy, CatalogueSortKey, CopyStatusFilter } from "../../types/catalogue.types";
-import { PageHeader } from "../../components/layout/PageHeader";
 import { AppIcon } from "../../components/common/AppIcon";
 import { DataTable, type Column } from "../../components/common/DataTable";
 import { EmptyState } from "../../components/common/EmptyState";
@@ -11,9 +10,18 @@ import { LibraryLoadState } from "../../components/common/LibraryLoadState";
 import { Icon } from "../../components/common/Icon";
 import { SearchBar } from "../../components/common/SearchBar";
 import { CopyStatusBadge, CopyTitle } from "../../components/catalogue/CopyCells";
-import { BookId, Button, Card, Mono, Muted, Select, Toolbar } from "../../styles/ui";
+import { BookId, Button, Card, Mono, Muted, Select } from "../../styles/ui";
 import { FilterSummary } from "../Books/BooksStyles";
-import { AvatarLink, PublicBrand, PublicContent, PublicHeader, PublicShell } from "./CatalogueStyles";
+import {
+  AvatarLink,
+  Hero,
+  HeroInner,
+  HeroToolbar,
+  PublicBrand,
+  PublicContent,
+  PublicHeader,
+  PublicShell,
+} from "./CatalogueStyles";
 
 const STATUS_FILTERS: { value: CopyStatusFilter; label: string }[] = [
   { value: "all", label: "All books" },
@@ -77,11 +85,11 @@ export const Catalogue = () => {
         </AvatarLink>
       </PublicHeader>
 
-      <PublicContent>
-        <PageHeader title="All Books" description="Search the library and check which books are available to borrow." />
-
-        <Card>
-          <Toolbar>
+      <Hero>
+        <HeroInner>
+          <h1>Find your next book</h1>
+          <p>Search the library and check which books are available to borrow.</p>
+          <HeroToolbar>
             <SearchBar value={keyword} onChange={setKeyword} placeholder="Search title, author, publisher or Book ID" />
             <Select
               value={status}
@@ -99,8 +107,12 @@ export const Catalogue = () => {
                 Clear filters
               </Button>
             )}
-          </Toolbar>
+          </HeroToolbar>
+        </HeroInner>
+      </Hero>
 
+      <PublicContent>
+        <Card>
           <LibraryLoadState />
 
           {loadStatus === "ready" && (

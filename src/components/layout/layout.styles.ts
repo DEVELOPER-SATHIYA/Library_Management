@@ -1,5 +1,7 @@
 import styled from "styled-components";
 import { NavLink } from "react-router-dom";
+import { kolamSurface } from "../../styles/brand";
+import { IconButton } from "../../styles/ui";
 
 export const Shell = styled.div`
   display: flex;
@@ -40,6 +42,7 @@ export const SidebarRoot = styled.aside<{ $open: boolean }>`
   flex-direction: column;
   background: ${({ theme }) => theme.colors.sidebar};
   color: ${({ theme }) => theme.colors.sidebarText};
+  a:focus-visible, button:focus-visible { outline-color: ${({ theme }) => theme.colors.accent}; }
   transition: transform 0.2s ease;
 
   @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
@@ -55,7 +58,7 @@ export const Backdrop = styled.div<{ $open: boolean }>`
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(15, 23, 42, 0.45);
+    background: rgba(6, 40, 45, 0.5);
   }
 `;
 
@@ -72,8 +75,8 @@ export const Brand = styled.div`
     border-radius: 10px;
     display: grid;
     place-items: center;
-    background: #fff;
-    color: #21261f;
+    background: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.sidebar};
   }
   strong { display: block; color: #fff; font-size: 15px; }
   span { font-size: 12px; color: ${({ theme }) => theme.colors.sidebarMuted}; }
@@ -114,9 +117,10 @@ export const NavItem = styled(NavLink)`
   &:hover { background: ${({ theme }) => theme.colors.sidebarHover}; }
 
   &.active {
-    background: ${({ theme }) => theme.colors.primary};
-    color: #fff;
-    small { color: rgba(255, 255, 255, 0.72); }
+    background: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.sidebar};
+    strong { font-weight: 600; }
+    small { color: inherit; }
     > svg { opacity: 1; }
   }
 `;
@@ -169,9 +173,9 @@ export const HeaderRoot = styled.header`
   align-items: center;
   gap: 12px;
   padding: 0 28px;
-  background: rgba(255, 255, 255, 0.92);
-  backdrop-filter: blur(8px);
-  border-bottom: 1px solid ${({ theme }) => theme.colors.border};
+  ${kolamSurface("90deg")}
+  color: #fff;
+  :focus-visible { outline-color: ${({ theme }) => theme.colors.accent}; }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
     padding: 0 16px;
@@ -194,7 +198,7 @@ export const HeaderTitle = styled.div`
   flex: 1;
   min-width: 0;
   h1 { font-size: 17px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  p { font-size: 12px; color: ${({ theme }) => theme.colors.textMuted}; }
+  p { font-size: 12px; color: ${({ theme }) => theme.colors.sidebarText}; }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
     p { display: none; }
@@ -205,8 +209,65 @@ export const HeaderActions = styled.div`
   display: flex;
   align-items: center;
   gap: 8px;
+
+  /* On phones the upload button shows only its icon. */
+  @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
+    > button > span { display: none; }
+    > button { padding: 7px; }
+  }
 `;
 
+/** Icon button on the dark header. */
+export const HeaderIconButton = styled(IconButton)`
+  color: #fff;
+  background: rgba(255, 255, 255, 0.14);
+  &:disabled { opacity: 0.5; cursor: default; }
+  &:hover:not(:disabled) { background: ${({ theme }) => theme.colors.accent}; color: ${({ theme }) => theme.colors.sidebar}; }
+`;
+
+/* ---------- Excel upload dialog ---------- */
+export const ModeList = styled.div`
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+`;
+
+export const ModeOption = styled.label<{ $active: boolean; $danger?: boolean }>`
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  cursor: pointer;
+  border-radius: ${({ theme }) => theme.radius.md};
+  border: 1px solid
+    ${({ theme, $active, $danger }) => ($active ? ($danger ? theme.colors.danger : theme.colors.primary) : theme.colors.border)};
+  background: ${({ theme, $active, $danger }) =>
+    $active ? ($danger ? theme.colors.dangerSoft : theme.colors.primarySoft) : theme.colors.surface};
+
+  input {
+    margin: 3px 0 0;
+    accent-color: ${({ theme, $danger }) => ($danger ? theme.colors.danger : theme.colors.primary)};
+  }
+  strong { display: block; font-weight: 600; }
+  small { font-size: 12.5px; color: ${({ theme }) => theme.colors.textMuted}; }
+`;
+
+export const UploadFacts = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+
+  > div {
+    padding: 12px 14px;
+    border-radius: ${({ theme }) => theme.radius.md};
+    border: 1px solid ${({ theme }) => theme.colors.border};
+    background: ${({ theme }) => theme.colors.surfaceAlt};
+  }
+  strong { display: block; font-size: 22px; line-height: 1.3; }
+  span { font-size: 12.5px; color: ${({ theme }) => theme.colors.textMuted}; }
+`;
+
+/* ---------- Header, continued ---------- */
 export const FileChip = styled.div<{ $tone: "success" | "warning" | "danger" | "neutral" }>`
   display: flex;
   align-items: center;
@@ -235,7 +296,8 @@ export const AdminChip = styled.div`
   gap: 10px;
   padding: 4px 12px 4px 4px;
   border-radius: 999px;
-  border: 1px solid ${({ theme }) => theme.colors.border};
+  background: ${({ theme }) => theme.colors.sidebar};
+  border: 1px solid rgba(255, 255, 255, 0.25);
 
   > div {
     width: 32px;
@@ -243,13 +305,13 @@ export const AdminChip = styled.div`
     border-radius: 50%;
     display: grid;
     place-items: center;
-    background: ${({ theme }) => theme.colors.primarySoft};
-    color: ${({ theme }) => theme.colors.primary};
+    background: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.sidebar};
     font-weight: 700;
     font-size: 13px;
   }
   strong { font-size: 13px; font-weight: 600; display: block; line-height: 1.2; }
-  small { font-size: 11px; color: ${({ theme }) => theme.colors.textMuted}; }
+  small { font-size: 11px; color: ${({ theme }) => theme.colors.sidebarText}; }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.sm}) {
     padding: 2px;

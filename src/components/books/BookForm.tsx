@@ -23,7 +23,7 @@ interface BookFormProps {
   editing?: EditingCopy;
   submitLabel: string;
   /** Return field errors from the service to display them, or nothing on success. */
-  onSubmit: (values: BookFormValues) => BookFormErrors | void;
+  onSubmit: (values: BookFormValues) => Promise<BookFormErrors | void>;
   onCancel?: () => void;
   cancelLabel?: string;
   /** Hide the Reset button (e.g. inside the edit dialog). */
@@ -49,6 +49,8 @@ export const BookForm = ({
   const [dirty, setDirty] = useState<Partial<Record<keyof BookFormValues, boolean>>>({});
   const [serverErrors, setServerErrors] = useState<BookFormErrors>({});
 
+  const [saving, setSaving] = useState(false);
+
   const liveErrors = useMemo(() => validateBookForm(values, books, editing), [values, books, editing]);
 
   const errorFor = (k: keyof BookFormValues) =>
@@ -61,16 +63,22 @@ export const BookForm = ({
   };
   const blur = (k: keyof BookFormValues) => () => dirty[k] && setTouched((t) => ({ ...t, [k]: true }));
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    if (saving) return;
     setSubmitted(true);
     if (Object.keys(liveErrors).length) {
       const first = Object.keys(liveErrors)[0];
       document.getElementById(`book-${first}`)?.focus();
       return;
     }
-    const errs = onSubmit(values);
-    if (errs && Object.keys(errs).length) setServerErrors(errs);
+    setSaving(true);
+    try {
+      const errs = await onSubmit(values);
+      if (errs && Object.keys(errs).length) setServerErrors(errs);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const reset = () => {
@@ -159,6 +167,7 @@ export const BookForm = ({
           <Field>
             <Label htmlFor="book-shelfNumber">Shelf / Rack Number</Label>
             {input("shelfNumber", { placeholder: "e.g. CWA3-1" })}
+            {err("shelfNumber")}
           </Field>
           <Field>
             <Label htmlFor="book-registerPage">Page</Label>
@@ -175,18 +184,18 @@ export const BookForm = ({
 
       <FormActions>
         {onCancel && (
-          <Button type="button" $variant="ghost" onClick={onCancel}>
+          <Button type="button" $variant="ghost" disabled={saving} onClick={onCancel}>
             {cancelLabel}
           </Button>
         )}
         {showReset && (
-          <Button type="button" $variant="secondary" onClick={reset}>
+          <Button type="button" $variant="secondary" disabled={saving} onClick={reset}>
             Reset Form
           </Button>
         )}
-        <Button type="submit">
+        <Button type="submit" disabled={saving}>
           <Icon name="check" />
-          {submitLabel}
+          {saving ? "Saving…" : submitLabel}
         </Button>
       </FormActions>
     </form>

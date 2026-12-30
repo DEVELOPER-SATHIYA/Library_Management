@@ -1,5 +1,5 @@
 /**
- * Library data <-> Excel workbook.
+ * Library data <-> spreadsheet rows (Excel workbook and Google Sheet).
  *
  * The workbook's first sheet keeps the original register layout (one row per copy:
  * sl, accno, title, author, price, page, …, Availability, issuename, issuedate) so it stays
@@ -7,26 +7,22 @@
  * register layout can't hold. Files without a Loans sheet (like the original sample) are
  * read from the register columns alone.
  *
- * When Supabase is connected, replace the load / save functions with queries that return
- * and accept the same LibraryData shape.
+ * The Google Sheet backend uses the same two tabs and columns, so the rows built here are
+ * also what is saved online.
  */
 import type { Book, BookCopy } from "../types/book.types";
 import type { BookIssue, ReturnCondition } from "../types/issue.types";
 import { isValidISODate, todayISO } from "../utils/date";
 import { readXlsxSheets, type XlsxSheet } from "../utils/xlsx";
 import { writeXlsxBook, type CellValue, type XlsxSheetData } from "../utils/xlsxWriter";
-import { groupKey, reconcileAvailability } from "./book.service";
+import { SHELF_CODE, groupKey, reconcileAvailability, titleIdFor } from "./book.service";
 
 export interface LibraryData {
   books: Book[];
   issues: BookIssue[];
 }
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}LibraryData.xlsx`;
 export const LOANS_SHEET = "Loans";
-
-/** Shelf codes look like "CWA3-1", "GA26-4", "A16-2", "NONA-5". Anything else in that column is a status note. */
-const SHELF_CODE = /^[A-Z]+\d*-\d+$/i;
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
@@ -105,7 +101,8 @@ export const parseLibrarySheet = (rows: string[][], today = todayISO(), loanRows
     const key = `${groupKey(title)}|${groupKey(author)}`;
     let book = books.get(key);
     if (!book) {
-      book = { id: `BK-${1001 + books.size}`, title, author, copies: [], totalCopies: 0, availableCopies: 0 };
+      // Named after its first copy, so a title keeps its ID when the data is loaded again.
+      book = { id: titleIdFor(cleanNumber(get(row, "accno")) || `row-${books.size + 1}`), title, author, copies: [], totalCopies: 0, availableCopies: 0 };
       books.set(key, book);
     }
     book.publisher ??= get(row, "publisher") || undefined;
@@ -204,7 +201,7 @@ export const readLibraryFile = async (buf: ArrayBuffer): Promise<LibraryData> =>
 
 /* ---------- writing ---------- */
 
-const REGISTER_COLUMNS = [
+export const REGISTER_COLUMNS = [
   { header: "sl", width: 7 },
   { header: "accno", width: 9 },
   { header: "title", width: 48 },
@@ -224,7 +221,7 @@ const REGISTER_COLUMNS = [
   { header: "added_at", width: 22 },
 ];
 
-const LOAN_COLUMNS = [
+export const LOAN_COLUMNS = [
   { header: "issue_id", width: 10 },
   { header: "accno", width: 9 },
   { header: "title", width: 40 },
@@ -241,85 +238,65 @@ const LOAN_COLUMNS = [
   { header: "shelf_when_issued", width: 17 },
 ];
 
+/** One register row per copy. */
+export const registerRows = (data: LibraryData): CellValue[][] => {
+  const active = new Map<string, BookIssue>();
+  data.issues.forEach((i) => i.status === "issued" && i.bookCopyId && active.set(i.bookCopyId, i));
+  return data.books.flatMap((b) =>
+    b.copies.map((c) => {
+      const loan = c.withdrawnReason ? undefined : active.get(c.accNo);
+      return [
+        num(c.serial),
+        num(c.accNo),
+        b.title,
+        b.author,
+        num(c.price),
+        num(c.registerPage),
+        undefined,
+        toSheetDate(c.purchaseDate),
+        b.publisher,
+        b.publicationYear,
+        c.remarks,
+        c.withdrawnReason ?? c.shelf,
+        loan?.studentName,
+        toSheetDate(loan?.issueDate),
+        b.edition,
+        b.isbn,
+        c.addedAt,
+      ];
+    }),
+  );
+};
+
+/** One row per loan, returned ones included. */
+export const loanRows = (data: LibraryData): CellValue[][] => {
+  const titleOf = new Map(data.books.map((b) => [b.id, b.title]));
+  return data.issues.map((i) => [
+    i.id,
+    num(i.bookCopyId),
+    titleOf.get(i.bookId),
+    i.studentId,
+    i.studentName,
+    i.studentClass,
+    i.studentPhone,
+    toSheetDate(i.issueDate),
+    i.status,
+    toSheetDate(i.returnDate),
+    i.returnCondition,
+    i.returnRemarks,
+    i.notes,
+    i.shelf,
+  ]);
+};
+
 /**
  * Builds the workbook (register sheet + Loans sheet) for the current library state.
  * Pass `onlyCopies` (accession numbers) to write just those copies and their loans —
  * used by the All Books download so a filtered file keeps the same layout.
  */
 export const writeLibraryFile = (data: LibraryData, onlyCopies?: ReadonlySet<string>): Promise<Blob> => {
-  const keep = (accNo?: string) => !onlyCopies || (!!accNo && onlyCopies.has(accNo));
-  const active = new Map<string, BookIssue>();
-  data.issues.forEach((i) => i.status === "issued" && i.bookCopyId && active.set(i.bookCopyId, i));
-  const titleOf = new Map(data.books.map((b) => [b.id, b.title]));
-
-  const register: XlsxSheetData = {
-    name: "data",
-    columns: REGISTER_COLUMNS,
-    rows: data.books.flatMap((b) =>
-      b.copies.filter((c) => keep(c.accNo)).map((c) => {
-        const loan = c.withdrawnReason ? undefined : active.get(c.accNo);
-        return [
-          num(c.serial),
-          num(c.accNo),
-          b.title,
-          b.author,
-          num(c.price),
-          num(c.registerPage),
-          undefined,
-          toSheetDate(c.purchaseDate),
-          b.publisher,
-          b.publicationYear,
-          c.remarks,
-          c.withdrawnReason ?? c.shelf,
-          loan?.studentName,
-          toSheetDate(loan?.issueDate),
-          b.edition,
-          b.isbn,
-          c.addedAt,
-        ];
-      }),
-    ),
-  };
-
-  const loans: XlsxSheetData = {
-    name: LOANS_SHEET,
-    columns: LOAN_COLUMNS,
-    rows: data.issues.filter((i) => keep(i.bookCopyId)).map((i) => [
-      i.id,
-      num(i.bookCopyId),
-      titleOf.get(i.bookId),
-      i.studentId,
-      i.studentName,
-      i.studentClass,
-      i.studentPhone,
-      toSheetDate(i.issueDate),
-      i.status,
-      toSheetDate(i.returnDate),
-      i.returnCondition,
-      i.returnRemarks,
-      i.notes,
-      i.shelf,
-    ]),
-  };
-
+  const keep = (row: CellValue[]) => !onlyCopies || onlyCopies.has(String(row[1] ?? ""));
+  const register: XlsxSheetData = { name: "data", columns: REGISTER_COLUMNS, rows: registerRows(data).filter(keep) };
+  const loans: XlsxSheetData = { name: LOANS_SHEET, columns: LOAN_COLUMNS, rows: loanRows(data).filter(keep) };
   return writeXlsxBook([register, loans]);
-};
-
-/* ---------- sample data ---------- */
-
-let cache: Promise<LibraryData> | null = null;
-
-/** Downloads and parses the sample spreadsheet shipped with the site (once per page load). */
-export const loadLibraryData = (): Promise<LibraryData> => {
-  cache ??= fetch(SAMPLE_URL)
-    .then((res) => {
-      if (!res.ok) throw new Error(`Couldn't download the book list (HTTP ${res.status}).`);
-      return res.arrayBuffer();
-    })
-    .then(readLibraryFile)
-    .catch((e) => {
-      cache = null; // allow a retry
-      throw e;
-    });
-  return cache;
 };

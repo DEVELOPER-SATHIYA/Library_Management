@@ -48,8 +48,8 @@ interface IssueBookFormProps {
   books: Book[];
   issues: BookIssue[];
   initialBookId?: string;
-  /** Throws ServiceError on failure. */
-  onConfirm: (values: IssueFormValues) => BookIssue[];
+  /** Rejects when the loans can't be saved. */
+  onConfirm: (values: IssueFormValues) => Promise<BookIssue[]>;
   onDone: (issues: BookIssue[]) => void;
 }
 
@@ -78,6 +78,7 @@ export const IssueBookForm = ({ books, issues, initialBookId, onConfirm, onDone 
   const [pickerOpen, setPickerOpen] = useState(false);
   const [activeIdx, setActiveIdx] = useState(0);
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const errors = useMemo(() => validateIssueForm(values, books, issues), [values, books, issues]);
   const errorFor = (k: FieldKey) => serverErrors[k] ?? ((touched[k] || submitted) && errors[k] ? errors[k] : undefined);
@@ -198,9 +199,10 @@ export const IssueBookForm = ({ books, issues, initialBookId, onConfirm, onDone 
     setStep("summary");
   };
 
-  const confirm = () => {
+  const confirm = async () => {
+    setSaving(true);
     try {
-      const created = onConfirm(values);
+      const created = await onConfirm(values);
       onDone(created);
       clearAll();
       setStep("form");
@@ -209,6 +211,8 @@ export const IssueBookForm = ({ books, issues, initialBookId, onConfirm, onDone 
       if (fe) setServerErrors(fe);
       setError(e instanceof Error ? e.message : "Could not issue the books.");
       setStep("form");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -315,13 +319,13 @@ export const IssueBookForm = ({ books, issues, initialBookId, onConfirm, onDone 
         </SummaryBox>
 
         <FormActions>
-          <Button type="button" $variant="secondary" onClick={() => setStep("form")}>
+          <Button type="button" $variant="secondary" disabled={saving} onClick={() => setStep("form")}>
             <Icon name="chevronLeft" />
             Back to edit
           </Button>
-          <Button type="button" $variant="success" onClick={confirm}>
+          <Button type="button" $variant="success" disabled={saving} onClick={confirm}>
             <Icon name="check" />
-            Confirm &amp; issue {booksLabel}
+            {saving ? "Saving…" : `Confirm & issue ${booksLabel}`}
           </Button>
         </FormActions>
       </Summary>

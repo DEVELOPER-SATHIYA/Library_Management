@@ -1,7 +1,6 @@
 /**
  * Book service — pure functions over in-memory state.
- * When Supabase is connected, swap these implementations for queries
- * while keeping the same signatures.
+ * LibraryProvider runs them on the latest data and saves the result to the Google Sheet.
  */
 import type { Book, BookCopy, BookFormErrors, BookFormValues } from "../types/book.types";
 import type { BookIssue } from "../types/issue.types";
@@ -79,6 +78,10 @@ export interface EditingCopy {
   accNo: string;
 }
 
+/** Shelf codes look like "CWA3-1", "GA26-4", "A16-2", "NONA-5". Anything else in that spreadsheet column is a status note. */
+export const SHELF_CODE = /^[A-Z]+\d*-\d+$/i;
+export const SHELF_HINT = "Use a shelf code like CWA3-1 or A16-2.";
+
 const ACC_NO = /^[A-Za-z0-9][A-Za-z0-9/-]*$/;
 const PRICE = /^[₹$€£]?\s?\d+(\.\d{1,2})?$/;
 
@@ -116,19 +119,14 @@ export const validateBookForm = (v: BookFormValues, books: Book[], editing?: Edi
     if (!Number.isInteger(y) || y < 1000 || y > max) errors.publicationYear = `Enter a year between 1000 and ${max}.`;
   }
 
+  if (v.shelfNumber.trim() && !SHELF_CODE.test(v.shelfNumber.trim())) errors.shelfNumber = SHELF_HINT;
   if (v.registerPage.trim().length > 10) errors.registerPage = "Keep the page reference to 10 characters.";
   if (v.price.trim() && !PRICE.test(v.price.trim())) errors.price = "Enter an amount, e.g. 250 or 199.50.";
   return errors;
 };
 
-/** Generates the next internal title ID (BK-xxxx). */
-export const nextBookId = (books: Book[]): string => {
-  const max = books.reduce((m, b) => {
-    const n = Number(b.id.replace(/\D/g, ""));
-    return Number.isFinite(n) && n > m ? n : m;
-  }, 1000);
-  return `BK-${max + 1}`;
-};
+/** Internal title ID, taken from the Book ID of the title's first copy. */
+export const titleIdFor = (accNo: string): string => `BK-${accNo}`;
 
 /** Next accession number: one above the highest numeric one in the catalogue. */
 export const nextAccNo = (books: Book[]): number =>
@@ -189,7 +187,7 @@ export const registerCopy = (
   }
 
   const book: Book = {
-    id: nextBookId(books),
+    id: titleIdFor(copy.accNo),
     ...fields,
     copies: [copy],
     totalCopies: 1,

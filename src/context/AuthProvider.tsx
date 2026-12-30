@@ -1,26 +1,26 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { loginToSheet } from "../services/sheetApi.service";
 import { AuthContext } from "./AuthContext";
 
 /**
- * UI-only admin gate. The credentials live in the bundle, so this hides the
- * admin screens from students but is not real security — replace `login`
- * with an API call once a backend exists.
+ * Admin session. The email and password are checked by the Google Sheet's script (never stored
+ * in this code); it returns a token that is needed to read loans or change anything.
  */
-const ADMIN_EMAIL = "admin@gmail.com";
-const ADMIN_PASSWORD = "Admin@123";
-const STORAGE_KEY = "library.admin";
+const STORAGE_KEY = "library.session";
 
-const readSession = (): boolean => {
+const readSession = (): string | null => {
   try {
-    return sessionStorage.getItem(STORAGE_KEY) === "1";
+    const token = sessionStorage.getItem(STORAGE_KEY);
+    // The token starts with its expiry time.
+    return token && Number(token.split(".")[0]) > Date.now() ? token : null;
   } catch {
-    return false;
+    return null;
   }
 };
 
-const writeSession = (signedIn: boolean) => {
+const writeSession = (token: string | null) => {
   try {
-    if (signedIn) sessionStorage.setItem(STORAGE_KEY, "1");
+    if (token) sessionStorage.setItem(STORAGE_KEY, token);
     else sessionStorage.removeItem(STORAGE_KEY);
   } catch {
     /* storage unavailable: the session just won't survive a refresh */
@@ -28,23 +28,20 @@ const writeSession = (signedIn: boolean) => {
 };
 
 export const AuthProvider = ({ children }: { children: ReactNode }) => {
-  const [isAdmin, setIsAdmin] = useState(readSession);
+  const [token, setToken] = useState(readSession);
 
-  const login = useCallback((email: string, password: string) => {
-    const ok = email.trim().toLowerCase() === ADMIN_EMAIL && password === ADMIN_PASSWORD;
-    if (ok) {
-      writeSession(true);
-      setIsAdmin(true);
-    }
-    return ok;
+  const login = useCallback(async (email: string, password: string) => {
+    const t = await loginToSheet(email, password);
+    writeSession(t);
+    setToken(t);
   }, []);
 
   const logout = useCallback(() => {
-    writeSession(false);
-    setIsAdmin(false);
+    writeSession(null);
+    setToken(null);
   }, []);
 
-  const value = useMemo(() => ({ isAdmin, login, logout }), [isAdmin, login, logout]);
+  const value = useMemo(() => ({ isAdmin: !!token, token, login, logout }), [token, login, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

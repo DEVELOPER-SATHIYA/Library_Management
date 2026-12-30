@@ -1,260 +1,233 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BookFormValues } from "../types/book.types";
 import type { IssueFormValues, ReturnFormValues } from "../types/issue.types";
-import { registerCopy as registerCopyIn, updateCopy as updateCopyIn, type EditingCopy } from "../services/book.service";
-import { createIssues, returnIssues } from "../services/issue.service";
-import { loadLibraryData, readLibraryFile, writeLibraryFile, type LibraryData } from "../services/libraryData.service";
 import {
-  fileAccessSupported,
-  forgetHandle,
-  getSavedHandle,
-  hasPermission,
-  pickDataFile,
-  readHandle,
-  requestPermission,
-  saveErrorMessage,
-  writeHandle,
-} from "../services/fileStore.service";
+  ServiceError,
+  registerCopy as registerCopyIn,
+  updateCopy as updateCopyIn,
+  type EditingCopy,
+} from "../services/book.service";
+import { createIssues, returnIssues } from "../services/issue.service";
+import type { LibraryData } from "../services/libraryData.service";
+import { ApiError, loadFromSheet, replaceSheet, saveToSheet } from "../services/sheetApi.service";
+import { diffLibrary, fromSheet, mergeExcel, toSheetRows } from "../services/sheetSync.service";
 import { todayISO } from "../utils/date";
-import { LibraryContext, type DataSource, type SaveStatus } from "./LibraryContext";
+import { useAuth } from "./AuthContext";
+import { LibraryContext, type SaveStatus, type UploadMode } from "./LibraryContext";
+import { useToast } from "./ToastContext";
 
-type LoadState =
-  | { status: "loading" }
-  | { status: "ready" }
-  | { status: "error"; error: string }
-  | { status: "reconnect"; fileName: string };
+const EMPTY: LibraryData = { books: [], issues: [] };
+
+/** Data together with whose view it is: admin data must never be shown after signing out, and vice versa. */
+interface Loaded {
+  token: string | null;
+  data: LibraryData;
+}
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
-/** Waits this long after the last change before writing the file, so quick edits share one save. */
-const SAVE_DELAY_MS = 400;
+/** How often a change is tried again after someone else changed the data first. */
+const MAX_TRIES = 4;
+/** Coming back to the page fetches fresh data when the last load is older than this. */
+const STALE_MS = 60_000;
 
 export const LibraryProvider = ({ children }: { children: ReactNode }) => {
-  const [state, setState] = useState<LibraryData>({ books: [], issues: [] });
-  const [load, setLoad] = useState<LoadState>({ status: "loading" });
-  const [source, setSource] = useState<DataSource>({ kind: "sample" });
-  const [save, setSave] = useState<SaveStatus>({ state: "idle" });
-  const [attempt, setAttempt] = useState(0);
+  const { token, logout } = useAuth();
+  const notify = useToast();
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [error, setError] = useState<string>();
+  const [refreshing, setRefreshing] = useState(false);
+  const [save, setSave] = useState<SaveStatus>({ state: "saved" });
   const today = todayISO();
 
-  const handleRef = useRef<FileSystemFileHandle | null>(null);
-  const dataRef = useRef(state);
-  dataRef.current = state;
-  // Every change bumps `version`; a save records the version it wrote.
-  const versionRef = useRef(0);
-  const savedVersionRef = useRef(0);
-  const savingRef = useRef(false);
+  const dataRef = useRef<LibraryData>(EMPTY);
+  const revRef = useRef(0);
+  const loadedAtRef = useRef(0);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  // Loads and saves run one after the other, so a slow load can't bring back older data after a save.
+  const queueRef = useRef<Promise<unknown>>(Promise.resolve());
 
-  /** Shows data that came straight from a source (nothing to save yet). */
-  const showLoaded = useCallback((data: LibraryData, from: DataSource) => {
-    savedVersionRef.current = versionRef.current;
-    setState(data);
-    setSource(from);
-    setSave(from.kind === "file" ? { state: "saved", at: Date.now() } : { state: "idle" });
-    setLoad({ status: "ready" });
+  const inTurn = useCallback(<T,>(job: () => Promise<T>): Promise<T> => {
+    const run = queueRef.current.then(job, job);
+    queueRef.current = run.catch(() => undefined);
+    return run;
   }, []);
 
-  const loadFromHandle = useCallback(
-    async (handle: FileSystemFileHandle) => {
-      const data = await readLibraryFile(await readHandle(handle));
-      handleRef.current = handle;
-      showLoaded(data, { kind: "file", name: handle.name });
+  const show = useCallback((forToken: string | null, data: LibraryData, rev: number) => {
+    dataRef.current = data;
+    revRef.current = rev;
+    setLoaded({ token: forToken, data });
+    setError(undefined);
+  }, []);
+
+  const endSession = useCallback(
+    (e: unknown) => {
+      if (!(e instanceof ApiError) || e.code !== "auth") return false;
+      notify("warning", "Please log in again", e.message);
+      logout();
+      return true;
     },
-    [showLoaded],
+    [notify, logout],
   );
 
-  /* ---------- start-up: the remembered Excel file, else the sample ---------- */
-  useEffect(() => {
-    let active = true;
-    setLoad({ status: "loading" });
-    (async () => {
-      const handle = await getSavedHandle();
-      if (handle) {
-        handleRef.current = handle;
-        if (!(await hasPermission(handle))) {
-          if (active) setLoad({ status: "reconnect", fileName: handle.name });
-          return;
-        }
+  /* ---------- loading ---------- */
+  const load = useCallback(
+    (quiet: boolean) =>
+      inTurn(async () => {
+        const forToken = token;
+        if (tokenRef.current !== forToken) return;
+        setRefreshing(true);
         try {
-          if (active) await loadFromHandle(handle);
-          return;
+          const res = await loadFromSheet(forToken);
+          if (tokenRef.current !== forToken) return; // signed in or out meanwhile
+          loadedAtRef.current = Date.now();
+          show(forToken, fromSheet(res.data), res.rev);
+          setSave({ state: "saved" });
         } catch (e) {
-          if (active) setLoad({ status: "error", error: `Couldn't open ${handle.name}: ${message(e)}` });
-          return;
+          if (tokenRef.current !== forToken || endSession(e)) return;
+          if (quiet) return;
+          setError(message(e));
+          if (loadedAtRef.current) notify("error", "Couldn't get the latest data", message(e));
+        } finally {
+          setRefreshing(false);
         }
-      }
-      const data = await loadLibraryData();
-      if (active) showLoaded(data, { kind: "sample" });
-    })().catch((e) => active && setLoad({ status: "error", error: message(e) }));
-    return () => {
-      active = false;
+      }),
+    [token, inTurn, show, endSession, notify],
+  );
+
+  useEffect(() => {
+    setError(undefined);
+    void load(false);
+  }, [load]);
+
+  const reload = useCallback(() => {
+    setError(undefined);
+    void load(false);
+  }, [load]);
+
+  // Pick up changes made on other devices when the page is looked at again.
+  useEffect(() => {
+    const onShow = () => {
+      if (document.visibilityState === "visible" && loadedAtRef.current && Date.now() - loadedAtRef.current > STALE_MS)
+        void load(true);
     };
-  }, [attempt, loadFromHandle, showLoaded]);
+    document.addEventListener("visibilitychange", onShow);
+    window.addEventListener("focus", onShow);
+    return () => {
+      document.removeEventListener("visibilitychange", onShow);
+      window.removeEventListener("focus", onShow);
+    };
+  }, [load]);
 
-  const reload = useCallback(() => setAttempt((a) => a + 1), []);
-
-  /* ---------- saving ---------- */
-  const saveNow = useCallback(async () => {
-    const handle = handleRef.current;
-    if (!handle || savingRef.current) return;
-    savingRef.current = true;
-    try {
-      // Keep writing until the file holds the latest version (changes can arrive mid-save).
-      while (savedVersionRef.current !== versionRef.current) {
-        const version = versionRef.current;
-        setSave({ state: "saving" });
-        if (!(await hasPermission(handle))) throw new DOMException("Permission needed", "NotAllowedError");
-        await writeHandle(handle, await writeLibraryFile(dataRef.current));
-        savedVersionRef.current = version;
-      }
-      setSave({ state: "saved", at: Date.now() });
-    } catch (e) {
-      setSave({ state: "error", error: saveErrorMessage(e, handle.name) });
-    } finally {
-      savingRef.current = false;
-    }
-  }, []);
-
-  // Debounced auto-save after each change while a file is connected.
+  // Warn before leaving while a change is on its way to the Sheet.
   useEffect(() => {
-    if (source.kind !== "file" || savedVersionRef.current === versionRef.current) return;
-    setSave((s) => (s.state === "error" ? s : { state: "pending" }));
-    const t = window.setTimeout(() => void saveNow(), SAVE_DELAY_MS);
-    return () => window.clearTimeout(t);
-  }, [state, source, saveNow]);
-
-  // Warn before leaving while changes haven't reached the file yet.
-  useEffect(() => {
-    if (source.kind !== "file" || save.state === "saved" || save.state === "idle") return;
+    if (save.state !== "saving") return;
     const warn = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [source, save.state]);
+  }, [save.state]);
 
-  const retrySave = useCallback(async () => {
-    const handle = handleRef.current;
-    if (!handle) return;
-    if (!(await hasPermission(handle)) && !(await requestPermission(handle))) {
-      setSave({ state: "error", error: saveErrorMessage(new DOMException("", "NotAllowedError"), handle.name) });
-      return;
-    }
-    await saveNow();
-  }, [saveNow]);
+  /* ---------- saving ---------- */
 
-  /* ---------- connecting a file ---------- */
-  const openFile = useCallback(async () => {
-    const handle = await pickDataFile();
-    if (!handle) return;
-    try {
-      await loadFromHandle(handle);
-    } catch (e) {
-      await forgetHandle();
-      throw new Error(`${handle.name} couldn't be read as a library file: ${message(e)}`);
-    }
-  }, [loadFromHandle]);
-
-  const reconnectFile = useCallback(async () => {
-    const handle = handleRef.current ?? (await getSavedHandle());
-    if (!handle) return reload();
-    if (!(await requestPermission(handle))) throw new Error(`Access to ${handle.name} was not allowed.`);
-    setLoad({ status: "loading" });
-    try {
-      await loadFromHandle(handle);
-    } catch (e) {
-      setLoad({ status: "error", error: `Couldn't open ${handle.name}: ${message(e)}` });
-    }
-  }, [loadFromHandle, reload]);
-
-  const switchToSample = useCallback(() => {
-    handleRef.current = null;
-    void forgetHandle().then(() => setAttempt((a) => a + 1));
-  }, []);
-
-  /* ---------- changes (each computed synchronously so errors reach the caller) ---------- */
-  const commit = useCallback((next: LibraryData) => {
-    versionRef.current += 1;
-    setState(next);
-  }, []);
-
-  const getBook = useCallback((id: string) => state.books.find((b) => b.id === id), [state.books]);
+  /**
+   * Runs `change` on the current data and saves the result. If the Sheet was changed on another
+   * device in the meantime, `change` runs again on the latest data, so its checks (is the book
+   * still free? is the ID still unused?) always hold for what is really stored.
+   */
+  const commit = useCallback(
+    <T extends LibraryData>(change: (now: LibraryData) => T, how: "save" | "backup" | "replace" = "save"): Promise<T> =>
+      inTurn(async () => {
+        const session = tokenRef.current;
+        if (!session) throw new ServiceError("Please log in again.");
+        try {
+          for (let i = 0; i < MAX_TRIES; i++) {
+            const next = change(dataRef.current);
+            const data = { books: next.books, issues: next.issues };
+            setSave({ state: "saving" });
+            const res =
+              how === "replace"
+                ? await replaceSheet(session, revRef.current, toSheetRows(data))
+                : await saveToSheet(session, revRef.current, diffLibrary(dataRef.current, data), how === "backup");
+            if (tokenRef.current !== session) return next; // signed out while saving
+            if (res.saved) {
+              show(session, data, res.rev);
+              setSave({ state: "saved" });
+              return next;
+            }
+            show(session, fromSheet(res.latest), res.rev);
+          }
+          throw new Error("The data keeps changing on another device. Please try again.");
+        } catch (e) {
+          // A failed check means nothing was sent; anything else means the save didn't go through.
+          setSave(e instanceof ServiceError ? { state: "saved" } : { state: "error", error: message(e) });
+          endSession(e);
+          throw e;
+        }
+      }),
+    [inTurn, show, endSession],
+  );
 
   const registerCopy = useCallback(
-    (v: BookFormValues) => {
-      const res = registerCopyIn(state.books, state.issues, v);
-      commit({ ...state, books: res.books });
-      return { book: res.book, copy: res.copy, newTitle: res.newTitle };
+    async (v: BookFormValues) => {
+      const { book, copy, newTitle } = await commit((d) => ({ ...registerCopyIn(d.books, d.issues, v), issues: d.issues }));
+      return { book, copy, newTitle };
     },
-    [state, commit],
+    [commit],
   );
 
   const updateCopy = useCallback(
-    (editing: EditingCopy, v: BookFormValues) => {
-      const res = updateCopyIn(state.books, state.issues, editing, v);
-      commit({ books: res.books, issues: res.issues });
-      return { book: res.book, copy: res.copy };
+    async (editing: EditingCopy, v: BookFormValues) => {
+      const { book, copy } = await commit((d) => updateCopyIn(d.books, d.issues, editing, v));
+      return { book, copy };
     },
-    [state, commit],
+    [commit],
   );
 
   const issueBooks = useCallback(
-    (v: IssueFormValues) => {
-      const res = createIssues(state.books, state.issues, v);
-      commit({ books: res.books, issues: res.issues });
-      return res.created;
-    },
-    [state, commit],
+    async (v: IssueFormValues) => (await commit((d) => createIssues(d.books, d.issues, v))).created,
+    [commit],
   );
 
   const returnBooks = useCallback(
-    (r: ReturnFormValues) => {
-      const res = returnIssues(state.books, state.issues, r);
-      commit({ books: res.books, issues: res.issues });
-      return res.returned;
-    },
-    [state, commit],
+    async (r: ReturnFormValues) => (await commit((d) => returnIssues(d.books, d.issues, r))).returned,
+    [commit],
   );
+
+  const uploadExcel = useCallback(
+    async (excel: LibraryData, mode: UploadMode) => {
+      if (mode === "replace") await commit(() => excel, "replace");
+      else await commit((d) => mergeExcel(d, excel), "backup");
+    },
+    [commit],
+  );
+
+  /* ---------- value ---------- */
+  const current = loaded && loaded.token === token ? loaded.data : null;
+  const { books, issues } = current ?? EMPTY;
+  const getBook = useCallback((id: string) => books.find((b) => b.id === id), [books]);
 
   const value = useMemo(
     () => ({
-      ...state,
-      status: load.status,
-      error: load.status === "error" ? load.error : undefined,
-      pendingFile: load.status === "reconnect" ? load.fileName : undefined,
+      books,
+      issues,
+      status: current ? ("ready" as const) : error ? ("error" as const) : ("loading" as const),
+      error,
       reload,
-      source,
+      refreshing,
       save,
-      fileSupported: fileAccessSupported(),
-      openFile,
-      reconnectFile,
-      switchToSample,
-      retrySave,
       today,
       getBook,
       registerCopy,
       updateCopy,
       issueBooks,
       returnBooks,
+      uploadExcel,
     }),
-    [
-      state,
-      load,
-      reload,
-      source,
-      save,
-      openFile,
-      reconnectFile,
-      switchToSample,
-      retrySave,
-      today,
-      getBook,
-      registerCopy,
-      updateCopy,
-      issueBooks,
-      returnBooks,
-    ],
+    [books, issues, current, error, reload, refreshing, save, today, getBook, registerCopy, updateCopy, issueBooks, returnBooks, uploadExcel],
   );
 
   return <LibraryContext.Provider value={value}>{children}</LibraryContext.Provider>;

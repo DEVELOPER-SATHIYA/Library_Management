@@ -15,15 +15,24 @@ export const Login = () => {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   if (isAdmin) return <Navigate to={from} replace />;
 
-  const onSubmit = (e: FormEvent) => {
+  const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (login(email, password)) navigate(from, { replace: true });
-    else setFailed(true);
+    setBusy(true);
+    setError("");
+    try {
+      await login(email, password);
+      navigate(from, { replace: true });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't sign in.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -38,10 +47,10 @@ export const Login = () => {
         </LoginHead>
 
         <form onSubmit={onSubmit} noValidate>
-          {failed && (
+          {error && (
             <Banner $tone="danger" role="alert">
               <Icon name="alert" />
-              <span>Incorrect email or password.</span>
+              <span>{error}</span>
             </Banner>
           )}
           <Field>
@@ -52,10 +61,10 @@ export const Login = () => {
               autoComplete="username"
               autoFocus
               value={email}
-              $invalid={failed}
+              $invalid={!!error}
               onChange={(e) => {
                 setEmail(e.target.value);
-                setFailed(false);
+                setError("");
               }}
             />
           </Field>
@@ -67,10 +76,10 @@ export const Login = () => {
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
                 value={password}
-                $invalid={failed}
+                $invalid={!!error}
                 onChange={(e) => {
                   setPassword(e.target.value);
-                  setFailed(false);
+                  setError("");
                 }}
               />
               <button
@@ -84,8 +93,8 @@ export const Login = () => {
               </button>
             </PasswordWrap>
           </Field>
-          <Button type="submit" disabled={!email || !password}>
-            Sign in
+          <Button type="submit" disabled={busy || !email || !password}>
+            {busy ? "Signing in…" : "Sign in"}
           </Button>
         </form>
 

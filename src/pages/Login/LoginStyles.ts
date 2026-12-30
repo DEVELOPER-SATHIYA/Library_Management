@@ -1,5 +1,6 @@
 import styled from "styled-components";
 import { Link } from "react-router-dom";
+import { kolamSurface } from "../../styles/brand";
 import { Card } from "../../styles/ui";
 
 export const LoginShell = styled.div`
@@ -7,6 +8,7 @@ export const LoginShell = styled.div`
   display: grid;
   place-items: center;
   padding: 24px 16px;
+  ${kolamSurface()}
 `;
 
 export const LoginCard = styled(Card)`
@@ -33,8 +35,8 @@ export const LoginHead = styled.div`
     border-radius: 12px;
     display: grid;
     place-items: center;
-    background: ${({ theme }) => theme.colors.sidebar};
-    color: #fff;
+    background: ${({ theme }) => theme.colors.accent};
+    color: ${({ theme }) => theme.colors.sidebar};
   }
   h1 { font-size: 20px; font-weight: 700; }
   p { color: ${({ theme }) => theme.colors.textMuted}; margin-top: 4px; font-size: 13px; }

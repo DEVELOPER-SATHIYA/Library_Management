@@ -14,5 +14,5 @@ export const LoanStatusBadge = ({ issue }: { issue: BookIssue }) =>
   issue.status === "returned" ? (
     <StatusBadge tone="neutral">Returned</StatusBadge>
   ) : (
-    <StatusBadge tone="info">Issued</StatusBadge>
+    <StatusBadge tone="warning">Issued</StatusBadge>
   );
