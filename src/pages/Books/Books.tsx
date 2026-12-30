@@ -13,7 +13,7 @@ import { EmptyState } from "../../components/common/EmptyState";
 import { Icon } from "../../components/common/Icon";
 import { SearchBar } from "../../components/common/SearchBar";
 import { Actions } from "../../components/books/books.styles";
-import { Button, Card, IconButton, Mono, Muted, Select, Toolbar } from "../../styles/ui";
+import { BookId, Button, Card, IconButton, Mono, Muted, Select, Toolbar } from "../../styles/ui";
 import { formatDate, todayISO } from "../../utils/date";
 import { downloadBlob } from "../../utils/xlsxWriter";
 import { exportCopiesXlsx } from "../../services/export.service";
@@ -89,7 +89,7 @@ export const Books = () => {
   const closeEdit = useCallback(() => setEditing(null), []);
 
   const columns: Column<CatalogueCopy>[] = [
-    { key: "accNo", header: "Book ID", sortKey: "accNo", render: (c) => <Mono>{c.accNo}</Mono> },
+    { key: "accNo", header: "Book ID", sortKey: "accNo", render: (c) => <BookId>{c.accNo}</BookId> },
     { key: "page", header: "Page", align: "center", render: (c) => c.registerPage ?? <Muted>—</Muted> },
     { key: "title", header: "Book Title", sortKey: "title", render: (c) => <CopyTitle copy={c} /> },
     { key: "author", header: "Author", sortKey: "author", render: (c) => c.author || <Muted>—</Muted> },

@@ -25,7 +25,7 @@ export interface BookIssue {
 /** "all" = every outstanding loan; "returned" = closed loans. */
 export type IssuedFilter = "all" | "returned";
 
-export type IssueSortKey = "issueDate";
+export type IssueSortKey = "issueDate" | "studentId" | "studentName";
 
 /** One book in a multi-book issue. */
 export interface IssueItem {

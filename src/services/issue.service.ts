@@ -163,6 +163,8 @@ export const returnIssues = (
   return { books: nextBooks, issues: nextIssues, returned };
 };
 
+const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
 export const searchIssues = (
   issues: BookIssue[],
   books: Book[],
@@ -183,5 +185,6 @@ export const searchIssues = (
     );
   });
   const m = q.dir === "asc" ? 1 : -1;
-  return [...out].sort((a, b) => a[q.sort].localeCompare(b[q.sort]) * m || a.id.localeCompare(b.id) * m);
+  // Numeric-aware, case-insensitive: "17CS2" sorts before "17CS10", "ravi" next to "Ravi".
+  return [...out].sort((a, b) => collator.compare(a[q.sort], b[q.sort]) * m || collator.compare(a.id, b.id) * m);
 };

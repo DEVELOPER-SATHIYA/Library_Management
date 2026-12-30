@@ -11,7 +11,7 @@ import { LibraryLoadState } from "../../components/common/LibraryLoadState";
 import { Icon } from "../../components/common/Icon";
 import { SearchBar } from "../../components/common/SearchBar";
 import { CopyStatusBadge, CopyTitle } from "../../components/catalogue/CopyCells";
-import { Button, Card, Mono, Muted, Select, Toolbar } from "../../styles/ui";
+import { BookId, Button, Card, Mono, Muted, Select, Toolbar } from "../../styles/ui";
 import { FilterSummary } from "../Books/BooksStyles";
 import { AvatarLink, PublicBrand, PublicContent, PublicHeader, PublicShell } from "./CatalogueStyles";
 
@@ -23,7 +23,7 @@ const STATUS_FILTERS: { value: CopyStatusFilter; label: string }[] = [
 ];
 
 const COLUMNS: Column<CatalogueCopy>[] = [
-  { key: "accNo", header: "Book ID", sortKey: "accNo", render: (c) => <Mono>{c.accNo || "—"}</Mono> },
+  { key: "accNo", header: "Book ID", sortKey: "accNo", render: (c) => <BookId>{c.accNo || "—"}</BookId> },
   { key: "title", header: "Book Title", sortKey: "title", render: (c) => <CopyTitle copy={c} /> },
   { key: "author", header: "Author", sortKey: "author", render: (c) => c.author || <Muted>—</Muted> },
   { key: "shelf", header: "Shelf", render: (c) => (c.shelf ? <Mono>{c.shelf}</Mono> : <Muted>—</Muted>) },

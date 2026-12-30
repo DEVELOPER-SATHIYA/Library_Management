@@ -235,6 +235,12 @@ export const Mono = styled.span`
   white-space: nowrap;
 `;
 
+/** Book ID in tables: same size as the book title next to it. */
+export const BookId = styled(Mono)`
+  font-size: inherit;
+  font-weight: bold;
+`;
+
 export const Banner = styled.div<{ $tone: "success" | "warning" | "danger" | "info" }>`
   display: flex;
   gap: 10px;

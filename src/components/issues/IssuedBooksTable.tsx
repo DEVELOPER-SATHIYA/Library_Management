@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { Book } from "../../types/book.types";
 import type { BookIssue } from "../../types/issue.types";
-import { Button, Mono, Muted } from "../../styles/ui";
+import { BookId, Button, Mono, Muted } from "../../styles/ui";
 import { formatDate } from "../../utils/date";
 import { LoanStatusBadge } from "../common/badges";
 import { DataTable, type Column } from "../common/DataTable";
@@ -82,10 +82,11 @@ export const IssuedBooksTable = ({
   const columns: Column<BookIssue>[] = [
     ...(selectable ? [selectColumn] : []),
     { key: "id", header: "Issue ID", render: (i) => <Mono>{i.id}</Mono> },
-    { key: "studentId", header: "Student ID", render: (i) => <Mono>{i.studentId}</Mono> },
+    { key: "studentId", header: "Student ID", sortKey: "studentId", render: (i) => <Mono>{i.studentId}</Mono> },
     {
       key: "student",
       header: "Student Name",
+      sortKey: "studentName",
       render: (i) => (
         <StudentCell>
           <strong>{i.studentName}</strong>
@@ -111,7 +112,7 @@ export const IssuedBooksTable = ({
     {
       key: "copy",
       header: "Book ID",
-      render: (i) => (i.bookCopyId ? <Mono>{i.bookCopyId}</Mono> : <Muted>—</Muted>),
+      render: (i) => (i.bookCopyId ? <BookId>{i.bookCopyId}</BookId> : <Muted>—</Muted>),
     },
     {
       key: "page",

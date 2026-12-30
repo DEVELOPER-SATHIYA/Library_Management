@@ -23,6 +23,10 @@ const FILTERS: { value: IssuedFilter; label: string; tone: "neutral" | "info" | 
 const SORTS: { value: string; label: string }[] = [
   { value: "issueDate:desc", label: "Issue date — newest first" },
   { value: "issueDate:asc", label: "Issue date — oldest first" },
+  { value: "studentId:asc", label: "Student ID — A to Z" },
+  { value: "studentId:desc", label: "Student ID — Z to A" },
+  { value: "studentName:asc", label: "Student name — A to Z" },
+  { value: "studentName:desc", label: "Student name — Z to A" },
 ];
 
 export const IssuedBooks = () => {
