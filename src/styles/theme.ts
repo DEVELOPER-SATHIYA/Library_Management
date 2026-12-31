@@ -39,6 +39,7 @@ export const theme = {
   },
   font: `"Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`,
   sidebarWidth: "264px",
+  sidebarCollapsedWidth: "76px",
   headerHeight: "64px",
   breakpoints: { md: "900px", sm: "600px" },
 } as const;

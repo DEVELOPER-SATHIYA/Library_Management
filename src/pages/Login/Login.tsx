@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../context/AuthContext";
-import { AppIcon } from "../../components/common/AppIcon";
+import { Logo } from "../../components/common/Logo";
 import { Icon } from "../../components/common/Icon";
 import { Banner, Button, Field, Input, Label } from "../../styles/ui";
 import { BackLink, LoginCard, LoginHead, LoginShell, PasswordWrap } from "./LoginStyles";
@@ -39,9 +39,7 @@ export const Login = () => {
     <LoginShell>
       <LoginCard>
         <LoginHead>
-          <div>
-            <AppIcon size={26} />
-          </div>
+          <Logo height={112} />
           <h1>Admin Login</h1>
           <p>Sign in to manage the library.</p>
         </LoginHead>

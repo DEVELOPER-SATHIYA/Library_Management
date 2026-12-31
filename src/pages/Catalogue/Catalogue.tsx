@@ -3,7 +3,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useLibrary } from "../../context/LibraryContext";
 import { filterCopies, listCopies } from "../../services/catalogue.service";
 import type { CatalogueCopy, CatalogueSortKey, CopyStatusFilter } from "../../types/catalogue.types";
-import { AppIcon } from "../../components/common/AppIcon";
+import { Logo } from "../../components/common/Logo";
 import { DataTable, type Column } from "../../components/common/DataTable";
 import { EmptyState } from "../../components/common/EmptyState";
 import { LibraryLoadState } from "../../components/common/LibraryLoadState";
@@ -68,9 +68,7 @@ export const Catalogue = () => {
     <PublicShell>
       <PublicHeader>
         <PublicBrand>
-          <div>
-            <AppIcon size={22} />
-          </div>
+          <Logo height={52} />
           <div>
             <strong>படிப்பகம்</strong>
             <span>Library Management System</span>

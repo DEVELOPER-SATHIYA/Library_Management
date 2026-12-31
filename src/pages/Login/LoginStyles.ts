@@ -28,16 +28,7 @@ export const LoginHead = styled.div`
   text-align: center;
   margin-bottom: 24px;
 
-  > div {
-    width: 48px;
-    height: 48px;
-    margin: 0 auto 14px;
-    border-radius: 12px;
-    display: grid;
-    place-items: center;
-    background: ${({ theme }) => theme.colors.accent};
-    color: ${({ theme }) => theme.colors.sidebar};
-  }
+  > div { margin: 0 auto 12px; }
   h1 { font-size: 20px; font-weight: 700; }
   p { color: ${({ theme }) => theme.colors.textMuted}; margin-top: 4px; font-size: 13px; }
 `;

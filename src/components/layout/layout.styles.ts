@@ -1,9 +1,24 @@
-import styled from "styled-components";
+import styled, { css } from "styled-components";
 import { NavLink } from "react-router-dom";
 import { kolamSurface } from "../../styles/brand";
 import { IconButton } from "../../styles/ui";
 
-export const Shell = styled.div`
+/** On small screens the sidebar is a drawer, so collapsing only applies above this width. */
+const desktop = css`@media not all and (max-width: ${({ theme }) => theme.breakpoints.md})`;
+
+/** Hidden on screen, still read out by screen readers. */
+const visuallyHidden = css`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+`;
+
+export const Shell = styled.div<{ $collapsed: boolean }>`
+  --sidebar-width: ${({ theme, $collapsed }) => ($collapsed ? theme.sidebarCollapsedWidth : theme.sidebarWidth)};
+  --content-width: ${({ $collapsed }) => ($collapsed ? "1760px" : "1440px")};
   display: flex;
   min-height: 100vh;
 `;
@@ -13,7 +28,10 @@ export const Main = styled.div`
   min-width: 0;
   display: flex;
   flex-direction: column;
-  margin-left: ${({ theme }) => theme.sidebarWidth};
+  margin-left: var(--sidebar-width);
+  transition: margin-left 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
 
   @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
     margin-left: 0;
@@ -23,7 +41,7 @@ export const Main = styled.div`
 export const Content = styled.main`
   flex: 1;
   padding: 24px 28px 40px;
-  max-width: 1440px;
+  max-width: var(--content-width);
   width: 100%;
   margin: 0 auto;
 
@@ -33,24 +51,6 @@ export const Content = styled.main`
 `;
 
 /* ---------- Sidebar ---------- */
-export const SidebarRoot = styled.aside<{ $open: boolean }>`
-  position: fixed;
-  inset: 0 auto 0 0;
-  z-index: 50;
-  width: ${({ theme }) => theme.sidebarWidth};
-  display: flex;
-  flex-direction: column;
-  background: ${({ theme }) => theme.colors.sidebar};
-  color: ${({ theme }) => theme.colors.sidebarText};
-  a:focus-visible, button:focus-visible { outline-color: ${({ theme }) => theme.colors.accent}; }
-  transition: transform 0.2s ease;
-
-  @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
-    transform: translateX(${({ $open }) => ($open ? "0" : "-100%")});
-    box-shadow: ${({ $open, theme }) => ($open ? theme.shadow.lg : "none")};
-  }
-`;
-
 export const Backdrop = styled.div<{ $open: boolean }>`
   display: none;
   @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
@@ -69,15 +69,6 @@ export const Brand = styled.div`
   padding: 20px 20px 18px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06);
 
-  > div:first-child {
-    width: 38px;
-    height: 38px;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: ${({ theme }) => theme.colors.accent};
-    color: ${({ theme }) => theme.colors.sidebar};
-  }
   strong { display: block; color: #fff; font-size: 15px; }
   span { font-size: 12px; color: ${({ theme }) => theme.colors.sidebarMuted}; }
 `;
@@ -163,6 +154,41 @@ export const LogoutButton = styled.button`
   }
 `;
 
+export const SidebarRoot = styled.aside<{ $open: boolean; $collapsed: boolean }>`
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 50;
+  width: ${({ theme }) => theme.sidebarWidth};
+  display: flex;
+  flex-direction: column;
+  background: ${({ theme }) => theme.colors.sidebar};
+  color: ${({ theme }) => theme.colors.sidebarText};
+  a:focus-visible, button:focus-visible { outline-color: ${({ theme }) => theme.colors.accent}; }
+  transition: transform 0.2s ease, width 0.2s ease;
+
+  @media (prefers-reduced-motion: reduce) { transition: none; }
+
+  ${desktop} {
+    width: var(--sidebar-width);
+    overflow: hidden;
+
+    /* Collapsed: icons only */
+    ${({ $collapsed }) =>
+      $collapsed &&
+      css`
+        ${Brand} { justify-content: center; padding-inline: 0; }
+        ${Brand} > div:last-child, ${NavSection} > p, ${NavItem} > div, ${LogoutButton} > span { ${visuallyHidden} }
+        ${NavItem}, ${LogoutButton} { justify-content: center; height: 46px; padding: 0; }
+        ${SoonTag} { display: none; }
+      `}
+  }
+
+  @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
+    transform: translateX(${({ $open }) => ($open ? "0" : "-100%")});
+    box-shadow: ${({ $open, theme }) => ($open ? theme.shadow.lg : "none")};
+  }
+`;
+
 /* ---------- Header ---------- */
 export const HeaderRoot = styled.header`
   position: sticky;
@@ -183,15 +209,14 @@ export const HeaderRoot = styled.header`
 `;
 
 export const MenuButton = styled.button`
-  display: none;
+  display: grid;
   border: none;
   background: none;
   padding: 6px;
+  margin-left: -6px;
   cursor: pointer;
   border-radius: 6px;
-  @media (max-width: ${({ theme }) => theme.breakpoints.md}) {
-    display: grid;
-  }
+  &:hover { background: rgba(255, 255, 255, 0.14); }
 `;
 
 export const HeaderTitle = styled.div`

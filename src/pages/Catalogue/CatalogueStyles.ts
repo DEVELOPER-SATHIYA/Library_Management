@@ -35,16 +35,6 @@ export const PublicBrand = styled.div`
   gap: 12px;
   min-width: 0;
 
-  > div:first-child {
-    width: 38px;
-    height: 38px;
-    flex-shrink: 0;
-    border-radius: 10px;
-    display: grid;
-    place-items: center;
-    background: ${({ theme }) => theme.colors.accent};
-    color: ${({ theme }) => theme.colors.sidebar};
-  }
   strong { display: block; font-size: 15px; line-height: 1.3; }
   span { font-size: 12px; color: ${({ theme }) => theme.colors.sidebarText}; }
 `;

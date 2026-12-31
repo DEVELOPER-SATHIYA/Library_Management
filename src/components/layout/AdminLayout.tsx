@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { useLibrary } from "../../context/LibraryContext";
+import { useSidebar } from "../../hooks/useSidebar";
 import { Card } from "../../styles/ui";
 import { LibraryLoadState } from "../common/LibraryLoadState";
 import { Header } from "./Header";
@@ -8,7 +9,7 @@ import { Sidebar } from "./Sidebar";
 import { Content, Main, Shell } from "./layout.styles";
 
 export const AdminLayout = () => {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const { drawerOpen, closeDrawer, collapsed, expanded, toggle } = useSidebar();
   const { status } = useLibrary();
   const { pathname } = useLocation();
 
@@ -17,10 +18,10 @@ export const AdminLayout = () => {
   }, [pathname]);
 
   return (
-    <Shell>
-      <Sidebar open={menuOpen} onClose={() => setMenuOpen(false)} />
+    <Shell $collapsed={collapsed}>
+      <Sidebar open={drawerOpen} collapsed={collapsed} onClose={closeDrawer} />
       <Main>
-        <Header onMenu={() => setMenuOpen(true)} />
+        <Header onMenu={toggle} menuExpanded={expanded} />
         <Content>
           {status === "ready" ? (
             <Outlet />

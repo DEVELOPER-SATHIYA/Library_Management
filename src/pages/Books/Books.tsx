@@ -102,10 +102,10 @@ export const Books = () => {
         c.loan ? (
           <div>
             {c.loan.studentName}
-            <br />
-            <Muted>
+            {/* <br /> */}
+            {/* <Muted>
               <small>since {formatDate(c.loan.issueDate)}</small>
-            </Muted>
+            </Muted> */}
           </div>
         ) : (
           <Muted>—</Muted>
